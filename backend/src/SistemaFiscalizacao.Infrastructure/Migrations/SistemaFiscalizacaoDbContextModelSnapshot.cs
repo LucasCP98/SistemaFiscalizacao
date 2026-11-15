@@ -139,6 +139,41 @@ namespace SistemaFiscalizacao.Infrastructure.Migrations
                     b.ToTable("Notificacoes");
                 });
 
+            modelBuilder.Entity("SistemaFiscalizacao.Domain.Entities.Pagamento", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("DataCriacao")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DataPagamento")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("FormaPagamento")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Observacao")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<long>("ProcessoInfracaoId")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal>("ValorPago")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProcessoInfracaoId")
+                        .IsUnique();
+
+                    b.ToTable("Pagamentos");
+                });
+
             modelBuilder.Entity("SistemaFiscalizacao.Domain.Entities.ProcessoInfracao", b =>
                 {
                     b.Property<long>("Id")
@@ -316,6 +351,17 @@ namespace SistemaFiscalizacao.Infrastructure.Migrations
                     b.Navigation("Vistoria");
                 });
 
+            modelBuilder.Entity("SistemaFiscalizacao.Domain.Entities.Pagamento", b =>
+                {
+                    b.HasOne("SistemaFiscalizacao.Domain.Entities.ProcessoInfracao", "ProcessoInfracao")
+                        .WithOne("Pagamento")
+                        .HasForeignKey("SistemaFiscalizacao.Domain.Entities.Pagamento", "ProcessoInfracaoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ProcessoInfracao");
+                });
+
             modelBuilder.Entity("SistemaFiscalizacao.Domain.Entities.ProcessoInfracao", b =>
                 {
                     b.HasOne("SistemaFiscalizacao.Domain.Entities.Denuncia", "Denuncia")
@@ -371,6 +417,8 @@ namespace SistemaFiscalizacao.Infrastructure.Migrations
             modelBuilder.Entity("SistemaFiscalizacao.Domain.Entities.ProcessoInfracao", b =>
                 {
                     b.Navigation("Multa");
+
+                    b.Navigation("Pagamento");
 
                     b.Navigation("Recursos");
                 });

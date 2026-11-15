@@ -1,0 +1,116 @@
+﻿using SistemaFiscalizacao.Application.DTOs.Pagamento;
+using SistemaFiscalizacao.Application.Services;
+using SistemaFiscalizacao.Domain.Entities;
+using SistemaFiscalizacao.Domain.Enums;
+using SistemaFiscalizacao.Infrastructure.Repositories;
+using SistemaFiscalizacao.Infrastructure.Transactions;
+
+namespace SistemaFiscalizacao.Application.Services.Implementation
+{
+    public class PagamentoServiceImplementation : IPagamentoService
+    {
+        private readonly IRepository<ProcessoInfracao> _processoRepository;
+        private readonly IRepository<Multa> _multaRepository;
+        private readonly IRepository<Pagamento> _pagamentoRepository;
+        private readonly ITransactionManager _transactionManager;
+
+        public PagamentoServiceImplementation(
+            IRepository<ProcessoInfracao> processoRepository,
+            IRepository<Multa> multaRepository,
+            IRepository<Pagamento> pagamentoRepository,
+            ITransactionManager transactionManager)
+        {
+            _processoRepository = processoRepository;
+            _multaRepository = multaRepository;
+            _pagamentoRepository = pagamentoRepository;
+            _transactionManager = transactionManager;
+        }
+
+        public PagamentoDTO Create(
+            long processoInfracaoId,
+            CreatePagamentoDTO dto)
+        {
+            var processo = _processoRepository.FindById(processoInfracaoId);
+
+            if (processo == null)
+                throw new KeyNotFoundException("Processo de infração não encontrado.");
+
+            if (processo.Status != StatusProcessoInfracao.AguardandoPagamento)
+                throw new InvalidOperationException(
+                    "O processo não está aguardando pagamento.");
+
+            var multa = _multaRepository.FindAll()
+                .FirstOrDefault(m => m.ProcessoInfracaoId == processoInfracaoId);
+
+            if (multa == null)
+                throw new InvalidOperationException(
+                    "Não existe multa vinculada a este processo.");
+
+            var pagamentoExistente = _pagamentoRepository.FindAll()
+                .Any(p => p.ProcessoInfracaoId == processoInfracaoId);
+
+            if (pagamentoExistente)
+                throw new InvalidOperationException(
+                    "Já existe um pagamento registrado para este processo.");
+
+            if (dto.ValorPago != multa.Valor)
+                throw new InvalidOperationException(
+                    "O valor pago deve ser igual ao valor da multa.");
+
+            if (!Enum.IsDefined(typeof(FormaPagamento), dto.FormaPagamento))
+                throw new InvalidOperationException(
+                    "Forma de pagamento inválida.");
+
+            var dataPagamento = DateTime.UtcNow;
+
+            var pagamento = new Pagamento
+            {
+                ProcessoInfracaoId = processoInfracaoId,
+                ValorPago = dto.ValorPago,
+                DataPagamento = dataPagamento,
+                FormaPagamento = dto.FormaPagamento,
+                Observacao = dto.Observacao,
+                DataCriacao = dataPagamento
+            };
+
+            _transactionManager.ExecuteInTransaction(() =>
+            {
+                _pagamentoRepository.Create(pagamento);
+
+                processo.Status = StatusProcessoInfracao.Pago;
+
+                _processoRepository.Update(processo);
+            });
+
+            return MapearDTO(pagamento);
+        }
+
+        public PagamentoDTO? FindByProcessoInfracaoId(long processoInfracaoId)
+        {
+            var processo = _processoRepository.FindById(processoInfracaoId);
+
+            if (processo == null)
+                throw new KeyNotFoundException(
+                    "Processo de infração não encontrado.");
+
+            var pagamento = _pagamentoRepository.FindAll()
+                .FirstOrDefault(p => p.ProcessoInfracaoId == processoInfracaoId);
+
+            return pagamento == null ? null : MapearDTO(pagamento);
+        }
+
+        private static PagamentoDTO MapearDTO(Pagamento pagamento)
+        {
+            return new PagamentoDTO
+            {
+                Id = pagamento.Id,
+                ProcessoInfracaoId = pagamento.ProcessoInfracaoId,
+                ValorPago = pagamento.ValorPago,
+                DataPagamento = pagamento.DataPagamento,
+                FormaPagamento = pagamento.FormaPagamento,
+                Observacao = pagamento.Observacao,
+                DataCriacao = pagamento.DataCriacao
+            };
+        }
+    }
+}

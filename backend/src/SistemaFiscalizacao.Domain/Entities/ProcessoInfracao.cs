@@ -28,4 +28,6 @@ public class ProcessoInfracao : BaseEntity
     public Multa? Multa { get; set; }
 
     public ICollection<Recurso> Recursos { get; set; } = new List<Recurso>();
+
+    public Pagamento? Pagamento { get; set; }
 }

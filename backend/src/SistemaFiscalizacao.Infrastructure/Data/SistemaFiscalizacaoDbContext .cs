@@ -19,6 +19,7 @@ namespace SistemaFiscalizacao.Infrastructure.Data
         public DbSet<ProcessoInfracao> ProcessosInfracao { get; set; }
         public DbSet<Multa> Multas { get; set; }
         public DbSet<Recurso> Recursos { get; set; }
+        public DbSet<Pagamento> Pagamentos { get; set; }
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -101,6 +102,17 @@ namespace SistemaFiscalizacao.Infrastructure.Data
                 .WithMany(p => p.Recursos)
                 .HasForeignKey(r => r.ProcessoInfracaoId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // Relacionamento: Pagamento -> ProcessoInfracao
+            modelBuilder.Entity<Pagamento>()
+                .HasOne(p => p.ProcessoInfracao)
+                .WithOne(p => p.Pagamento)
+                .HasForeignKey<Pagamento>(p => p.ProcessoInfracaoId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Pagamento>()
+                .Property(p => p.ValorPago)
+                .HasPrecision(18, 2);
         }
     }
 }

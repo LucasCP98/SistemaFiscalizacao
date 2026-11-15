@@ -33,6 +33,7 @@ builder.Services.AddScoped<IRegularizacaoService, RegularizacaoServiceImplementa
 builder.Services.AddScoped<IProcessoInfracaoService, ProcessoInfracaoServiceImplementation>();
 builder.Services.AddScoped<IMultaService, MultaServiceImplementation>();
 builder.Services.AddScoped<IRecursoService, RecursoServiceImplementation>();
+builder.Services.AddScoped<IPagamentoService, PagamentoServiceImplementation>();
 
 // Injeção de Dependência do Repositório Genérico
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
