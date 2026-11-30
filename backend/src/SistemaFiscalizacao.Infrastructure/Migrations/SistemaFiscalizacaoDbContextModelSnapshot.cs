@@ -134,7 +134,8 @@ namespace SistemaFiscalizacao.Infrastructure.Migrations
 
                     b.HasIndex("DenunciaId");
 
-                    b.HasIndex("VistoriaId");
+                    b.HasIndex("VistoriaId")
+                        .IsUnique();
 
                     b.ToTable("Notificacoes");
                 });
@@ -316,7 +317,8 @@ namespace SistemaFiscalizacao.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DenunciaId");
+                    b.HasIndex("DenunciaId", "NumeroVistoria")
+                        .IsUnique();
 
                     b.ToTable("Vistorias");
                 });

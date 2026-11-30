@@ -1,6 +1,7 @@
 ﻿
 using Moq;
 using SistemaFiscalizacao.Application.DTOs.Pagamento;
+using SistemaFiscalizacao.Application.Exceptions;
 using SistemaFiscalizacao.Application.Services.Implementation;
 using SistemaFiscalizacao.Domain.Entities;
 using SistemaFiscalizacao.Domain.Enums;
@@ -127,7 +128,7 @@ namespace SistemaFiscalizacao.Tests.Services
                     }
                 });
 
-            Assert.Throws<InvalidOperationException>(
+            Assert.Throws<ConflictException>(
                 () => _service.Create(processo.Id, CriarDTO()));
         }
 

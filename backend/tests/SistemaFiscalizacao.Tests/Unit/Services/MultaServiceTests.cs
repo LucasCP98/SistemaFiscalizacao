@@ -1,6 +1,7 @@
 ﻿
 using Moq;
 using SistemaFiscalizacao.Application.DTOs.Multa;
+using SistemaFiscalizacao.Application.Exceptions;
 using SistemaFiscalizacao.Application.Services.Implementation;
 using SistemaFiscalizacao.Domain.Entities;
 using SistemaFiscalizacao.Domain.Enums;
@@ -144,13 +145,13 @@ public class MultaServiceTests
     }
 
     [Fact]
-    public void Create_WithNonExistingProcess_ShouldThrowInvalidOperationException()
+    public void Create_WithNonExistingProcess_ShouldThrowKeyNotFoundException()
     {
         _processoRepository
             .Setup(r => r.FindById(1))
             .Returns((ProcessoInfracao?)null);
 
-        var exception = Assert.Throws<InvalidOperationException>(
+        var exception = Assert.Throws<KeyNotFoundException>(
             () => _service.Create(1, CriarDTO(1500m)));
 
         Assert.Equal(
@@ -183,7 +184,7 @@ public class MultaServiceTests
     }
 
     [Fact]
-    public void Create_WithExistingFine_ShouldThrowInvalidOperationException()
+    public void Create_WithExistingFine_ShouldThrowConflictException()
     {
         ConfigurarProcesso(CriarProcesso());
 
@@ -194,7 +195,7 @@ public class MultaServiceTests
             Valor = 1500m
         });
 
-        var exception = Assert.Throws<InvalidOperationException>(
+        var exception = Assert.Throws<ConflictException>(
             () => _service.Create(1, CriarDTO(1500m)));
 
         Assert.Equal(
@@ -232,8 +233,10 @@ public class MultaServiceTests
     [Fact]
     public void FindByProcessoInfracaoId_WithExistingFine_ShouldReturnFineDTO()
     {
+        var processo = CriarProcesso();
         var multa = CriarMulta();
 
+        ConfigurarProcesso(processo);
         ConfigurarMultas(multa);
 
         var result = _service.FindByProcessoInfracaoId(1);
@@ -248,11 +251,27 @@ public class MultaServiceTests
     [Fact]
     public void FindByProcessoInfracaoId_WithNonExistingFine_ShouldReturnNull()
     {
+        ConfigurarProcesso(CriarProcesso());
         ConfigurarMultas();
 
         var result = _service.FindByProcessoInfracaoId(1);
 
         Assert.Null(result);
+    }
+
+    [Fact]
+    public void FindByProcessoInfracaoId_WithNonExistingProcess_ShouldThrowKeyNotFoundException()
+    {
+        _processoRepository
+            .Setup(r => r.FindById(1))
+            .Returns((ProcessoInfracao?)null);
+
+        var exception = Assert.Throws<KeyNotFoundException>(
+            () => _service.FindByProcessoInfracaoId(1));
+
+        Assert.Equal(
+            "Processo de infração não encontrado.",
+            exception.Message);
     }
 
     // MÉTODOS AUXILIARES

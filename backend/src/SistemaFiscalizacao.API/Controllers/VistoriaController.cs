@@ -10,10 +10,14 @@ namespace SistemaFiscalizacao.API.Controllers;
 public class VistoriaController : ControllerBase
 {
     private readonly IVistoriaService _vistoriaService;
+    private readonly ILogger<VistoriaController> _logger;
 
-    public VistoriaController(IVistoriaService vistoriaService)
+    public VistoriaController(
+        IVistoriaService vistoriaService,
+        ILogger<VistoriaController> logger)
     {
         _vistoriaService = vistoriaService;
+        _logger = logger;
     }
 
     [HttpPost]
@@ -24,20 +28,40 @@ public class VistoriaController : ControllerBase
         long denunciaId,
         [FromBody] CreateVistoriaDTO dto)
     {
+        _logger.LogInformation(
+            "Criando vistoria para a denúncia {DenunciaId}",
+            denunciaId);
+
         try
         {
             var vistoria = _vistoriaService.Create(denunciaId, dto);
+
+            _logger.LogInformation(
+                "Vistoria {VistoriaId} criada para a denúncia {DenunciaId}",
+                vistoria.Id,
+                denunciaId);
 
             return Created(
                 $"/api/denuncias/{denunciaId}/vistorias/{vistoria.Id}",
                 vistoria);
         }
+        catch (KeyNotFoundException ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Recurso não encontrado ao criar vistoria para a denúncia {DenunciaId}",
+                denunciaId);
+
+            return NotFound(new { mensagem = ex.Message });
+        }
         catch (InvalidOperationException ex)
         {
-            if (ex.Message == "Denúncia não encontrada.")
-                return NotFound(new { message = ex.Message });
+            _logger.LogWarning(
+                ex,
+                "Não foi possível criar vistoria para a denúncia {DenunciaId}",
+                denunciaId);
 
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { mensagem = ex.Message });
         }
     }
 }

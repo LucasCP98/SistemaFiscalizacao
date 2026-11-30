@@ -1,5 +1,5 @@
-﻿
-using SistemaFiscalizacao.Application.DTOs.Notificacao;
+﻿using SistemaFiscalizacao.Application.DTOs.Notificacao;
+using SistemaFiscalizacao.Application.Exceptions;
 using SistemaFiscalizacao.Domain.Entities;
 using SistemaFiscalizacao.Domain.Enums;
 using SistemaFiscalizacao.Infrastructure.Repositories;
@@ -28,13 +28,13 @@ public class NotificacaoServiceImplementation : INotificacaoService
         var denuncia = _denunciaRepository.FindById(denunciaId);
 
         if (denuncia is null)
-            throw new InvalidOperationException("Denúncia não encontrada.");
+            throw new KeyNotFoundException("Denúncia não encontrada.");
 
         // Verifica se a vistoria existe
         var vistoria = _vistoriaRepository.FindById(vistoriaId);
 
         if (vistoria is null)
-            throw new InvalidOperationException("Vistoria não encontrada.");
+            throw new KeyNotFoundException("Vistoria não encontrada.");
 
         // Verifica se a vistoria pertence à denúncia informada
         if (vistoria.DenunciaId != denunciaId)
@@ -50,6 +50,15 @@ public class NotificacaoServiceImplementation : INotificacaoService
         if (denuncia.Status != StatusDenuncia.AguardandoRegularizacao)
             throw new InvalidOperationException(
                 "A denúncia não está no status adequado para receber uma notificação.");
+
+        // Verifica se já existe uma notificação para essa vistoria
+        var notificacaoExistente = _notificacaoRepository
+            .FindAll()
+            .Any(n => n.VistoriaId == vistoriaId);
+
+        if (notificacaoExistente)
+            throw new ConflictException(
+                "Já existe uma notificação para essa vistoria.");
 
         // Valida os dados recebidos
         if (string.IsNullOrWhiteSpace(dto.Descricao))
@@ -73,7 +82,7 @@ public class NotificacaoServiceImplementation : INotificacaoService
             DataEmissao = dataEmissao,
             PrazoDias = dto.PrazoDias,
             DataLimite = dataLimite,
-            DataCriacao = DateTime.UtcNow
+            DataCriacao = dataEmissao
         };
 
         // Persiste a notificação
@@ -91,8 +100,6 @@ public class NotificacaoServiceImplementation : INotificacaoService
             DataLimite = notificacao.DataLimite,
             DataCriacao = notificacao.DataCriacao
         };
-
-
     }
 
     public List<NotificacaoDTO> FindAllByDenunciaId(long denunciaId)
@@ -100,7 +107,7 @@ public class NotificacaoServiceImplementation : INotificacaoService
         var denuncia = _denunciaRepository.FindById(denunciaId);
 
         if (denuncia is null)
-            throw new InvalidOperationException("Denúncia não encontrada.");
+            throw new KeyNotFoundException("Denúncia não encontrada.");
 
         var notificacoes = _notificacaoRepository
             .FindAll()

@@ -6,8 +6,7 @@ namespace SistemaFiscalizacao.Infrastructure.Data
 {
     public class SistemaFiscalizacaoDbContext : DbContext
     {
-        public SistemaFiscalizacaoDbContext(
-            DbContextOptions<SistemaFiscalizacaoDbContext> options)
+        public SistemaFiscalizacaoDbContext(DbContextOptions<SistemaFiscalizacaoDbContext> options)
             : base(options)
         {
         }
@@ -20,46 +19,57 @@ namespace SistemaFiscalizacao.Infrastructure.Data
         public DbSet<Multa> Multas { get; set; }
         public DbSet<Recurso> Recursos { get; set; }
         public DbSet<Pagamento> Pagamentos { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
 
-            // Relacionamento: Vistoria -> Denuncia
+            // Vistoria -> Denuncia
             modelBuilder.Entity<Vistoria>()
                 .HasOne(v => v.Denuncia)
                 .WithMany()
                 .HasForeignKey(v => v.DenunciaId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Relacionamento: Notificacao -> Denuncia
+            // Índice único: número de vistoria por denúncia
+            modelBuilder.Entity<Vistoria>()
+                .HasIndex(v => new { v.DenunciaId, v.NumeroVistoria })
+                .IsUnique();
+
+            // Notificacao -> Denuncia
             modelBuilder.Entity<Notificacao>()
                 .HasOne(n => n.Denuncia)
                 .WithMany()
                 .HasForeignKey(n => n.DenunciaId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Relacionamento: Notificacao -> Vistoria
+            // Notificacao -> Vistoria
             modelBuilder.Entity<Notificacao>()
                 .HasOne(n => n.Vistoria)
                 .WithMany()
                 .HasForeignKey(n => n.VistoriaId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Relacionamento: Regularizacao -> Notificacao
+            // Índice único: uma notificação por vistoria
+            modelBuilder.Entity<Notificacao>()
+                .HasIndex(n => n.VistoriaId)
+                .IsUnique();
+
+            // Regularizacao -> Notificacao
             modelBuilder.Entity<Regularizacao>()
                 .HasOne(r => r.Notificacao)
                 .WithMany()
                 .HasForeignKey(r => r.NotificacaoId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Relacionamento: ProcessoInfracao -> Denuncia
+            // ProcessoInfracao -> Denuncia
             modelBuilder.Entity<ProcessoInfracao>()
                 .HasOne(p => p.Denuncia)
                 .WithMany()
                 .HasForeignKey(p => p.DenunciaId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Relacionamento: ProcessoInfracao -> Vistoria
+            // ProcessoInfracao -> Vistoria
             modelBuilder.Entity<ProcessoInfracao>()
                 .HasOne(p => p.Vistoria)
                 .WithMany()
@@ -71,19 +81,17 @@ namespace SistemaFiscalizacao.Infrastructure.Data
                 .HasIndex(p => p.DenunciaId)
                 .IsUnique();
 
-            // Precisão do valor da multa
             modelBuilder.Entity<ProcessoInfracao>()
                 .Property(p => p.ValorMulta)
                 .HasPrecision(18, 2);
 
-            // Relacionamento: Multa -> ProcessoInfracao
+            // Multa -> ProcessoInfracao (1:1)
             modelBuilder.Entity<Multa>()
                 .HasOne(m => m.ProcessoInfracao)
                 .WithOne(p => p.Multa)
                 .HasForeignKey<Multa>(m => m.ProcessoInfracaoId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Precisão dos valores monetários da multa
             modelBuilder.Entity<Multa>()
                 .Property(m => m.Valor)
                 .HasPrecision(18, 2);
@@ -96,14 +104,14 @@ namespace SistemaFiscalizacao.Infrastructure.Data
                 .Property(m => m.ValorMaximo)
                 .HasPrecision(18, 2);
 
-            // Relacionamento: Recurso -> ProcessoInfracao
+            // Recurso -> ProcessoInfracao (1:N)
             modelBuilder.Entity<Recurso>()
                 .HasOne(r => r.ProcessoInfracao)
                 .WithMany(p => p.Recursos)
                 .HasForeignKey(r => r.ProcessoInfracaoId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Relacionamento: Pagamento -> ProcessoInfracao
+            // Pagamento -> ProcessoInfracao (1:1)
             modelBuilder.Entity<Pagamento>()
                 .HasOne(p => p.ProcessoInfracao)
                 .WithOne(p => p.Pagamento)

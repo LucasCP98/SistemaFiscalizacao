@@ -1,6 +1,7 @@
 ﻿
 using Moq;
 using SistemaFiscalizacao.Application.DTOs.Recurso;
+using SistemaFiscalizacao.Application.Exceptions;
 using SistemaFiscalizacao.Application.Services.Implementation;
 using SistemaFiscalizacao.Domain.Entities;
 using SistemaFiscalizacao.Domain.Enums;
@@ -80,13 +81,13 @@ public class RecursoServiceTests
     }
 
     [Fact]
-    public void Create_WithNonExistingProcess_ShouldThrowInvalidOperationException()
+    public void Create_WithNonExistingProcess_ShouldThrowKeyNotFoundException()
     {
         _processoRepository
             .Setup(r => r.FindById(1))
             .Returns((ProcessoInfracao?)null);
 
-        var exception = Assert.Throws<InvalidOperationException>(
+        var exception = Assert.Throws<KeyNotFoundException>(
             () => _service.Create(1, CriarCreateDTO()));
 
         Assert.Equal(
@@ -137,7 +138,7 @@ public class RecursoServiceTests
     }
 
     [Fact]
-    public void Create_WithPendingAppeal_ShouldThrowInvalidOperationException()
+    public void Create_WithPendingAppeal_ShouldThrowConflictException()
     {
         ConfigurarProcesso(CriarProcesso());
 
@@ -155,7 +156,7 @@ public class RecursoServiceTests
             Status = StatusRecurso.Pendente
         });
 
-        var exception = Assert.Throws<InvalidOperationException>(
+        var exception = Assert.Throws<ConflictException>(
             () => _service.Create(1, CriarCreateDTO()));
 
         Assert.Equal(
@@ -275,13 +276,13 @@ public class RecursoServiceTests
     }
 
     [Fact]
-    public void Decidir_WithNonExistingProcess_ShouldThrowInvalidOperationException()
+    public void Decidir_WithNonExistingProcess_ShouldThrowKeyNotFoundException()
     {
         _processoRepository
             .Setup(r => r.FindById(1))
             .Returns((ProcessoInfracao?)null);
 
-        var exception = Assert.Throws<InvalidOperationException>(
+        var exception = Assert.Throws<KeyNotFoundException>(
             () => _service.Decidir(
                 1,
                 1,

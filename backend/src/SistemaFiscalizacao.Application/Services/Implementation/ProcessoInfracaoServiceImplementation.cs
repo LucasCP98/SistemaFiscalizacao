@@ -1,5 +1,6 @@
 ﻿
 using SistemaFiscalizacao.Application.DTOs.ProcessoInfracao;
+using SistemaFiscalizacao.Application.Exceptions;
 using SistemaFiscalizacao.Application.Services;
 using SistemaFiscalizacao.Domain.Entities;
 using SistemaFiscalizacao.Domain.Enums;
@@ -30,7 +31,7 @@ public class ProcessoInfracaoServiceImplementation : IProcessoInfracaoService
         var denuncia = _denunciaRepository.FindById(denunciaId);
 
         if (denuncia is null)
-            throw new InvalidOperationException("Denúncia não encontrada.");
+            throw new KeyNotFoundException("Denúncia não encontrada.");
 
         if (denuncia.Status != StatusDenuncia.EmProcessoDeInfracao)
         {
@@ -44,7 +45,7 @@ public class ProcessoInfracaoServiceImplementation : IProcessoInfracaoService
 
         if (processoExistente)
         {
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 "Já existe um processo de infração para esta denúncia.");
         }
 

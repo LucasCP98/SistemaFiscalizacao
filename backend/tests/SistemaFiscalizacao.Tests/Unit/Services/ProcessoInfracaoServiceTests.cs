@@ -1,6 +1,6 @@
-﻿
-using Moq;
+﻿using Moq;
 using SistemaFiscalizacao.Application.DTOs.ProcessoInfracao;
+using SistemaFiscalizacao.Application.Exceptions;
 using SistemaFiscalizacao.Application.Services.Implementation;
 using SistemaFiscalizacao.Domain.Entities;
 using SistemaFiscalizacao.Domain.Enums;
@@ -29,10 +29,10 @@ public class ProcessoInfracaoServiceTests
             _processoRepository.Object);
     }
 
+    // Cenário 1: Criação de processo com sucesso
     [Fact]
     public void Create_WithValidData_ShouldCreateProcessoInfracao()
     {
-        // Arrange
         var denuncia = CriarDenuncia();
 
         var vistoria = CriarVistoria(
@@ -46,14 +46,15 @@ public class ProcessoInfracaoServiceTests
 
         var dto = CriarDTO();
 
-        // Act
         var resultado = _service.Create(denuncia.Id, dto);
 
-        // Assert
         Assert.Equal(denuncia.Id, resultado.DenunciaId);
         Assert.Equal(vistoria.Id, resultado.VistoriaId);
         Assert.Equal(StatusProcessoInfracao.Aberto, resultado.Status);
-        Assert.Equal("Infração constatada durante a vistoria.", resultado.Descricao);
+        Assert.Equal(
+            "Infração constatada durante a vistoria.",
+            resultado.Descricao);
+
         Assert.Null(resultado.ValorMulta);
         Assert.StartsWith("PROC-", resultado.NumeroProcesso);
 
@@ -64,44 +65,45 @@ public class ProcessoInfracaoServiceTests
             Times.Once);
     }
 
+    // Cenário 2: Denúncia não encontrada
     [Fact]
     public void Create_WithNonexistentDenuncia_ShouldThrowException()
     {
-        // Arrange
         _denunciaRepository
             .Setup(x => x.FindById(1))
             .Returns((Denuncia)null!);
 
-        // Act
-        var exception = Assert.Throws<InvalidOperationException>(
+        var exception = Assert.Throws<KeyNotFoundException>(
             () => _service.Create(1, CriarDTO()));
 
-        // Assert
         Assert.Equal("Denúncia não encontrada.", exception.Message);
+
+        _processoRepository.Verify(
+            x => x.Create(It.IsAny<ProcessoInfracao>()),
+            Times.Never);
     }
 
+    // Cenário 3: Denúncia com status inválido
     [Fact]
     public void Create_WithInvalidStatus_ShouldThrowException()
     {
-        // Arrange
         var denuncia = CriarDenuncia();
         denuncia.Status = StatusDenuncia.Encerrada;
 
         ConfigurarDenuncia(denuncia);
 
-        // Act
         var exception = Assert.Throws<InvalidOperationException>(
             () => _service.Create(denuncia.Id, CriarDTO()));
 
-        // Assert
         Assert.Contains("status adequado", exception.Message);
     }
 
+    // Cenário 4: Processo já existente
     [Fact]
-    public void Create_WhenProcessAlreadyExists_ShouldThrowException()
+    public void Create_WhenProcessAlreadyExists_ShouldThrowConflictException()
     {
-        // Arrange
         var denuncia = CriarDenuncia();
+
         ConfigurarDenuncia(denuncia);
 
         _processoRepository
@@ -115,18 +117,24 @@ public class ProcessoInfracaoServiceTests
                 }
             });
 
-        // Act
-        var exception = Assert.Throws<InvalidOperationException>(
+        var exception = Assert.Throws<ConflictException>(
             () => _service.Create(denuncia.Id, CriarDTO()));
 
-        // Assert
-        Assert.Contains("Já existe um processo", exception.Message);
+        Assert.Equal(
+            "Já existe um processo de infração para esta denúncia.",
+            exception.Message);
+
+        _processoRepository.Verify(
+            x => x.Create(It.IsAny<ProcessoInfracao>()),
+            Times.Never);
     }
 
-    [Fact]
-    public void Create_WithEmptyDescription_ShouldThrowException()
+    // Cenário 5: Descrição vazia
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Create_WithEmptyDescription_ShouldThrowException(string descricao)
     {
-        // Arrange
         var denuncia = CriarDenuncia();
 
         ConfigurarDenuncia(denuncia);
@@ -134,39 +142,37 @@ public class ProcessoInfracaoServiceTests
 
         var dto = new CreateProcessoInfracaoDTO
         {
-            Descricao = " "
+            Descricao = descricao
         };
 
-        // Act
         var exception = Assert.Throws<InvalidOperationException>(
             () => _service.Create(denuncia.Id, dto));
 
-        // Assert
-        Assert.Equal("A descrição da infração é obrigatória.", exception.Message);
+        Assert.Equal(
+            "A descrição da infração é obrigatória.",
+            exception.Message);
     }
 
+    // Cenário 6: Nenhuma vistoria encontrada
     [Fact]
     public void Create_WithoutInspection_ShouldThrowException()
     {
-        // Arrange
         var denuncia = CriarDenuncia();
 
         ConfigurarDenuncia(denuncia);
         ConfigurarProcessos();
         ConfigurarVistorias();
 
-        // Act
         var exception = Assert.Throws<InvalidOperationException>(
             () => _service.Create(denuncia.Id, CriarDTO()));
 
-        // Assert
         Assert.Contains("Nenhuma vistoria", exception.Message);
     }
 
+    // Cenário 7: Última vistoria sem irregularidade
     [Fact]
     public void Create_WhenLastInspectionHasNoIrregularity_ShouldThrowException()
     {
-        // Arrange
         var denuncia = CriarDenuncia();
 
         var vistoria = CriarVistoria(
@@ -178,81 +184,127 @@ public class ProcessoInfracaoServiceTests
         ConfigurarProcessos();
         ConfigurarVistorias(vistoria);
 
-        // Act
         var exception = Assert.Throws<InvalidOperationException>(
             () => _service.Create(denuncia.Id, CriarDTO()));
 
-        // Assert
-        Assert.Contains("não identificou irregularidade", exception.Message);
+        Assert.Contains(
+            "não identificou irregularidade",
+            exception.Message);
     }
 
+    // Cenário 8: Busca por ID com processo existente
     [Fact]
     public void FindById_WithExistingProcess_ShouldReturnDTO()
     {
-        // Arrange
         var processo = CriarProcesso();
 
         _processoRepository
             .Setup(x => x.FindById(processo.Id))
             .Returns(processo);
 
-        // Act
         var resultado = _service.FindById(processo.Id);
 
-        // Assert
         Assert.NotNull(resultado);
         Assert.Equal(processo.Id, resultado.Id);
         Assert.Equal(processo.DenunciaId, resultado.DenunciaId);
     }
 
+    // Cenário 9: Busca por ID sem processo
     [Fact]
     public void FindById_WithNonexistentProcess_ShouldReturnNull()
     {
-        // Arrange
         _processoRepository
             .Setup(x => x.FindById(999))
             .Returns((ProcessoInfracao)null!);
 
-        // Act
         var resultado = _service.FindById(999);
 
-        // Assert
         Assert.Null(resultado);
     }
 
+    // Cenário 10: Busca por denúncia com processo existente
     [Fact]
     public void FindByDenunciaId_WithExistingProcess_ShouldReturnDTO()
     {
-        // Arrange
         var processo = CriarProcesso();
 
         _processoRepository
             .Setup(x => x.FindAll())
             .Returns(new List<ProcessoInfracao> { processo });
 
-        // Act
         var resultado = _service.FindByDenunciaId(processo.DenunciaId);
 
-        // Assert
         Assert.NotNull(resultado);
         Assert.Equal(processo.Id, resultado.Id);
         Assert.Equal(processo.DenunciaId, resultado.DenunciaId);
     }
 
+    // Cenário 11: Busca por denúncia sem processo
     [Fact]
     public void FindByDenunciaId_WithoutProcess_ShouldReturnNull()
     {
-        // Arrange
         _processoRepository
             .Setup(x => x.FindAll())
             .Returns(new List<ProcessoInfracao>());
 
-        // Act
         var resultado = _service.FindByDenunciaId(999);
 
-        // Assert
         Assert.Null(resultado);
     }
+
+    // Cenário 12: Selecionar a última vistoria
+    [Fact]
+    public void Create_ShouldUseLatestInspection()
+    {
+        var denuncia = CriarDenuncia();
+
+        var primeiraVistoria = CriarVistoria(
+            id: 10,
+            numeroVistoria: 1,
+            irregularidadeIdentificada: false);
+
+        var segundaVistoria = CriarVistoria(
+            id: 11,
+            numeroVistoria: 2,
+            irregularidadeIdentificada: true);
+
+        ConfigurarDenuncia(denuncia);
+        ConfigurarProcessos();
+        ConfigurarVistorias(primeiraVistoria, segundaVistoria);
+
+        var resultado = _service.Create(denuncia.Id, CriarDTO());
+
+        Assert.Equal(segundaVistoria.Id, resultado.VistoriaId);
+    }
+
+    // Cenário 13: Remover espaços da descrição
+    [Fact]
+    public void Create_ShouldTrimDescription()
+    {
+        var denuncia = CriarDenuncia();
+
+        ConfigurarDenuncia(denuncia);
+        ConfigurarProcessos();
+
+        ConfigurarVistorias(
+            CriarVistoria(
+                id: 10,
+                numeroVistoria: 2,
+                irregularidadeIdentificada: true));
+
+        var dto = new CreateProcessoInfracaoDTO
+        {
+            Descricao = "  Infração constatada durante a vistoria.  "
+        };
+
+        var resultado = _service.Create(denuncia.Id, dto);
+
+        Assert.Equal(
+            "Infração constatada durante a vistoria.",
+            resultado.Descricao);
+    }
+
+    // Métodos auxiliares
 
     private void ConfigurarDenuncia(Denuncia denuncia)
     {

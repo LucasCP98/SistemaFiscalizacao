@@ -1,4 +1,6 @@
-﻿using SistemaFiscalizacao.Application.DTOs.Pagamento;
+﻿
+using SistemaFiscalizacao.Application.DTOs.Pagamento;
+using SistemaFiscalizacao.Application.Exceptions;
 using SistemaFiscalizacao.Application.Services;
 using SistemaFiscalizacao.Domain.Entities;
 using SistemaFiscalizacao.Domain.Enums;
@@ -33,7 +35,8 @@ namespace SistemaFiscalizacao.Application.Services.Implementation
             var processo = _processoRepository.FindById(processoInfracaoId);
 
             if (processo == null)
-                throw new KeyNotFoundException("Processo de infração não encontrado.");
+                throw new KeyNotFoundException(
+                    "Processo de infração não encontrado.");
 
             if (processo.Status != StatusProcessoInfracao.AguardandoPagamento)
                 throw new InvalidOperationException(
@@ -50,7 +53,7 @@ namespace SistemaFiscalizacao.Application.Services.Implementation
                 .Any(p => p.ProcessoInfracaoId == processoInfracaoId);
 
             if (pagamentoExistente)
-                throw new InvalidOperationException(
+                throw new ConflictException(
                     "Já existe um pagamento registrado para este processo.");
 
             if (dto.ValorPago != multa.Valor)
@@ -69,7 +72,9 @@ namespace SistemaFiscalizacao.Application.Services.Implementation
                 ValorPago = dto.ValorPago,
                 DataPagamento = dataPagamento,
                 FormaPagamento = dto.FormaPagamento,
-                Observacao = dto.Observacao,
+                Observacao = string.IsNullOrWhiteSpace(dto.Observacao)
+                    ? null
+                    : dto.Observacao.Trim(),
                 DataCriacao = dataPagamento
             };
 

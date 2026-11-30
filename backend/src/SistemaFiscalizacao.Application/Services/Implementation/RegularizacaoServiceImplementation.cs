@@ -34,12 +34,12 @@ public class RegularizacaoServiceImplementation : IRegularizacaoService
         var denuncia = _denunciaRepository.FindById(denunciaId);
 
         if (denuncia is null)
-            throw new InvalidOperationException("Denúncia não encontrada.");
+            throw new KeyNotFoundException("Denúncia não encontrada.");
 
         var notificacao = _notificacaoRepository.FindById(notificacaoId);
 
         if (notificacao is null)
-            throw new InvalidOperationException("Notificação não encontrada.");
+            throw new KeyNotFoundException("Notificação não encontrada.");
 
         if (notificacao.DenunciaId != denunciaId)
             throw new InvalidOperationException(
@@ -52,6 +52,14 @@ public class RegularizacaoServiceImplementation : IRegularizacaoService
         if (string.IsNullOrWhiteSpace(dto.Descricao))
             throw new InvalidOperationException(
                 "A descrição da regularização é obrigatória.");
+
+        var regularizacaoExistente = _regularizacaoRepository
+            .FindAll()
+            .Any(r => r.NotificacaoId == notificacaoId);
+
+        if (regularizacaoExistente)
+            throw new InvalidOperationException(
+                "Já existe uma regularização registrada para essa notificação.");
 
         var dataInformada = DateTime.UtcNow;
 

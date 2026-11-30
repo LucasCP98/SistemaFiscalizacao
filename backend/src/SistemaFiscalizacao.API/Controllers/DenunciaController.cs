@@ -1,5 +1,7 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿
+using Microsoft.AspNetCore.Mvc;
 using SistemaFiscalizacao.Application.DTOs.Denuncia;
+using SistemaFiscalizacao.Application.Exceptions;
 using SistemaFiscalizacao.Application.Services;
 
 namespace SistemaFiscalizacao.API.Controllers;
@@ -20,8 +22,7 @@ public class DenunciaController : ControllerBase
     }
 
     [HttpGet]
-    [ProducesResponseType(200, Type = typeof(List<DenunciaDTO>))]
-    [ProducesResponseType(401)]
+    [ProducesResponseType(typeof(List<DenunciaDTO>), StatusCodes.Status200OK)]
     public IActionResult Get()
     {
         _logger.LogInformation("Buscando todas as denúncias");
@@ -30,9 +31,8 @@ public class DenunciaController : ControllerBase
     }
 
     [HttpGet("{id:long}")]
-    [ProducesResponseType(200, Type = typeof(DenunciaDTO))]
-    [ProducesResponseType(404)]
-    [ProducesResponseType(401)]
+    [ProducesResponseType(typeof(DenunciaDTO), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public IActionResult Get(long id)
     {
         _logger.LogInformation(
@@ -54,16 +54,17 @@ public class DenunciaController : ControllerBase
     }
 
     [HttpPost]
-    [ProducesResponseType(201, Type = typeof(DenunciaDTO))]
-    [ProducesResponseType(400)]
-    public IActionResult Post(
-        [FromBody] CreateDenunciaDTO denuncia)
+    [ProducesResponseType(typeof(DenunciaDTO), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public IActionResult Post([FromBody] CreateDenunciaDTO denuncia)
     {
-        _logger.LogInformation(
-            "Criando nova denúncia");
+        _logger.LogInformation("Criando nova denúncia");
 
-        var createdDenuncia =
-            _denunciaService.Create(denuncia);
+        var createdDenuncia = _denunciaService.Create(denuncia);
+
+        _logger.LogInformation(
+            "Denúncia criada com sucesso. ID: {Id}",
+            createdDenuncia.Id);
 
         return CreatedAtAction(
             nameof(Get),
@@ -76,22 +77,58 @@ public class DenunciaController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public IActionResult AlterarStatus(
-    long id,
-    [FromBody] AlterarStatusDenunciaDTO dto)
+        long id,
+        [FromBody] AlterarStatusDenunciaDTO dto)
     {
+        _logger.LogInformation(
+            "Alterando status da denúncia {Id}",
+            id);
+
         try
         {
             var denuncia = _denunciaService.AlterarStatus(id, dto);
 
             if (denuncia is null)
+            {
+                _logger.LogWarning(
+                    "Denúncia com ID {Id} não encontrada para alteração de status",
+                    id);
+
                 return NotFound();
+            }
+
+            _logger.LogInformation(
+                "Status da denúncia {Id} alterado com sucesso",
+                id);
 
             return Ok(denuncia);
         }
+        catch (KeyNotFoundException ex)
+        {
+            _logger.LogWarning(
+                "Denúncia com ID {Id} não encontrada: {Mensagem}",
+                id,
+                ex.Message);
+
+            return NotFound(new { mensagem = ex.Message });
+        }
         catch (InvalidOperationException ex)
         {
+            _logger.LogWarning(
+                "Não foi possível alterar o status da denúncia {Id}: {Mensagem}",
+                id,
+                ex.Message);
+
             return BadRequest(new { mensagem = ex.Message });
+        }
+        catch (ConflictException ex)
+        {
+            _logger.LogWarning(
+                "Conflito ao alterar status da denúncia {Id}: {Mensagem}",
+                id,
+                ex.Message);
+
+            return Conflict(new { mensagem = ex.Message });
         }
     }
 }
- 

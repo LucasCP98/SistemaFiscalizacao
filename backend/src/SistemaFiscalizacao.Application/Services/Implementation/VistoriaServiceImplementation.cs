@@ -46,6 +46,10 @@ public class VistoriaServiceImplementation : IVistoriaService
             throw new InvalidOperationException(
                 "A data da vistoria é obrigatória.");
 
+        if (dto.DataVistoria > DateTime.UtcNow)
+            throw new InvalidOperationException(
+                "A data da vistoria não pode ser futura.");
+
         if (string.IsNullOrWhiteSpace(dto.Relato))
             throw new InvalidOperationException(
                 "O relato da vistoria é obrigatório.");

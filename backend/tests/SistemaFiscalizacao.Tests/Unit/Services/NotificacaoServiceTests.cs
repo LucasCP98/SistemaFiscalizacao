@@ -1,6 +1,7 @@
 ﻿
 using Moq;
 using SistemaFiscalizacao.Application.DTOs.Notificacao;
+using SistemaFiscalizacao.Application.Exceptions;
 using SistemaFiscalizacao.Application.Services.Implementation;
 using SistemaFiscalizacao.Domain.Entities;
 using SistemaFiscalizacao.Domain.Enums;
@@ -33,7 +34,6 @@ public class NotificacaoServiceTests
     [Fact]
     public void Create_DeveCriarNotificacao_QuandoDadosForemValidos()
     {
-        // Arrange
         var denuncia = CriarDenuncia();
         var vistoria = CriarVistoria();
 
@@ -51,10 +51,12 @@ public class NotificacaoServiceTests
             .Setup(x => x.FindById(1))
             .Returns(vistoria);
 
-        // Act
+        _notificacaoRepository
+            .Setup(x => x.FindAll())
+            .Returns(new List<Notificacao>());
+
         var resultado = _service.Create(1, 1, dto);
 
-        // Assert
         Assert.NotNull(resultado);
         Assert.Equal(1, resultado.DenunciaId);
         Assert.Equal(1, resultado.VistoriaId);
@@ -74,18 +76,15 @@ public class NotificacaoServiceTests
     [Fact]
     public void Create_DeveLancarExcecao_QuandoDenunciaNaoExistir()
     {
-        // Arrange
         var dto = CriarDTO();
 
         _denunciaRepository
             .Setup(x => x.FindById(1))
             .Returns((Denuncia)null!);
 
-        // Act
-        var exception = Assert.Throws<InvalidOperationException>(
+        var exception = Assert.Throws<KeyNotFoundException>(
             () => _service.Create(1, 1, dto));
 
-        // Assert
         Assert.Equal("Denúncia não encontrada.", exception.Message);
 
         _notificacaoRepository.Verify(
@@ -97,7 +96,6 @@ public class NotificacaoServiceTests
     [Fact]
     public void Create_DeveLancarExcecao_QuandoVistoriaNaoExistir()
     {
-        // Arrange
         var denuncia = CriarDenuncia();
 
         _denunciaRepository
@@ -108,11 +106,9 @@ public class NotificacaoServiceTests
             .Setup(x => x.FindById(1))
             .Returns((Vistoria)null!);
 
-        // Act
-        var exception = Assert.Throws<InvalidOperationException>(
+        var exception = Assert.Throws<KeyNotFoundException>(
             () => _service.Create(1, 1, CriarDTO()));
 
-        // Assert
         Assert.Equal("Vistoria não encontrada.", exception.Message);
     }
 
@@ -120,7 +116,6 @@ public class NotificacaoServiceTests
     [Fact]
     public void Create_DeveLancarExcecao_QuandoVistoriaNaoPertencerADenuncia()
     {
-        // Arrange
         var denuncia = CriarDenuncia();
         var vistoria = CriarVistoria();
         vistoria.DenunciaId = 2;
@@ -133,11 +128,9 @@ public class NotificacaoServiceTests
             .Setup(x => x.FindById(1))
             .Returns(vistoria);
 
-        // Act
         var exception = Assert.Throws<InvalidOperationException>(
             () => _service.Create(1, 1, CriarDTO()));
 
-        // Assert
         Assert.Equal(
             "A vistoria informada não pertence à denúncia.",
             exception.Message);
@@ -147,7 +140,6 @@ public class NotificacaoServiceTests
     [Fact]
     public void Create_DeveLancarExcecao_QuandoVistoriaNaoIdentificarIrregularidade()
     {
-        // Arrange
         var denuncia = CriarDenuncia();
         var vistoria = CriarVistoria();
         vistoria.IrregularidadeIdentificada = false;
@@ -160,11 +152,9 @@ public class NotificacaoServiceTests
             .Setup(x => x.FindById(1))
             .Returns(vistoria);
 
-        // Act
         var exception = Assert.Throws<InvalidOperationException>(
             () => _service.Create(1, 1, CriarDTO()));
 
-        // Assert
         Assert.Equal(
             "Não é possível emitir uma notificação para uma vistoria sem irregularidade identificada.",
             exception.Message);
@@ -174,7 +164,6 @@ public class NotificacaoServiceTests
     [Fact]
     public void Create_DeveLancarExcecao_QuandoDenunciaNaoEstiverAguardandoRegularizacao()
     {
-        // Arrange
         var denuncia = CriarDenuncia();
         denuncia.Status = StatusDenuncia.EmTriagem;
 
@@ -188,11 +177,9 @@ public class NotificacaoServiceTests
             .Setup(x => x.FindById(1))
             .Returns(vistoria);
 
-        // Act
         var exception = Assert.Throws<InvalidOperationException>(
             () => _service.Create(1, 1, CriarDTO()));
 
-        // Assert
         Assert.Equal(
             "A denúncia não está no status adequado para receber uma notificação.",
             exception.Message);
@@ -204,7 +191,6 @@ public class NotificacaoServiceTests
     [InlineData("   ")]
     public void Create_DeveLancarExcecao_QuandoDescricaoForVazia(string descricao)
     {
-        // Arrange
         ConfigurarDadosValidos();
 
         var dto = new CreateNotificacaoDTO
@@ -213,11 +199,9 @@ public class NotificacaoServiceTests
             PrazoDias = 15
         };
 
-        // Act
         var exception = Assert.Throws<InvalidOperationException>(
             () => _service.Create(1, 1, dto));
 
-        // Assert
         Assert.Equal(
             "A descrição da notificação é obrigatória.",
             exception.Message);
@@ -230,7 +214,6 @@ public class NotificacaoServiceTests
     [InlineData(366)]
     public void Create_DeveLancarExcecao_QuandoPrazoForInvalido(int prazoDias)
     {
-        // Arrange
         ConfigurarDadosValidos();
 
         var dto = new CreateNotificacaoDTO
@@ -239,14 +222,42 @@ public class NotificacaoServiceTests
             PrazoDias = prazoDias
         };
 
-        // Act
         var exception = Assert.Throws<InvalidOperationException>(
             () => _service.Create(1, 1, dto));
 
-        // Assert
         Assert.Equal(
             "O prazo deve ser maior que zero e não pode ultrapassar 365 dias.",
             exception.Message);
+    }
+
+    // Cenário 9: Notificação já existente para a vistoria
+    [Fact]
+    public void Create_DeveLancarConflictException_QuandoJaExistirNotificacaoParaVistoria()
+    {
+        ConfigurarDadosValidos();
+
+        _notificacaoRepository
+            .Setup(x => x.FindAll())
+            .Returns(new List<Notificacao>
+            {
+                new()
+                {
+                    Id = 1,
+                    DenunciaId = 1,
+                    VistoriaId = 1
+                }
+            });
+
+        var exception = Assert.Throws<ConflictException>(
+            () => _service.Create(1, 1, CriarDTO()));
+
+        Assert.Equal(
+            "Já existe uma notificação para essa vistoria.",
+            exception.Message);
+
+        _notificacaoRepository.Verify(
+            x => x.Create(It.IsAny<Notificacao>()),
+            Times.Never);
     }
 
     // Métodos auxiliares
@@ -288,5 +299,9 @@ public class NotificacaoServiceTests
         _vistoriaRepository
             .Setup(x => x.FindById(1))
             .Returns(CriarVistoria());
+
+        _notificacaoRepository
+            .Setup(x => x.FindAll())
+            .Returns(new List<Notificacao>());
     }
 }

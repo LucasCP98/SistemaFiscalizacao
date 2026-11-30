@@ -1,6 +1,7 @@
 ﻿
 using Microsoft.AspNetCore.Mvc;
 using SistemaFiscalizacao.Application.DTOs.Recurso;
+using SistemaFiscalizacao.Application.Exceptions;
 using SistemaFiscalizacao.Application.Services;
 
 namespace SistemaFiscalizacao.API.Controllers;
@@ -10,35 +11,69 @@ namespace SistemaFiscalizacao.API.Controllers;
 public class RecursoController : ControllerBase
 {
     private readonly IRecursoService _recursoService;
+    private readonly ILogger<RecursoController> _logger;
 
-    public RecursoController(IRecursoService recursoService)
+    public RecursoController(
+        IRecursoService recursoService,
+        ILogger<RecursoController> logger)
     {
         _recursoService = recursoService;
+        _logger = logger;
     }
 
     [HttpPost]
     [ProducesResponseType(typeof(RecursoDTO), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public IActionResult Create(
         long processoInfracaoId,
         [FromBody] CreateRecursoDTO dto)
     {
+        _logger.LogInformation(
+            "Criando recurso para o processo de infração {ProcessoInfracaoId}",
+            processoInfracaoId);
+
         try
         {
             var recurso = _recursoService.Create(processoInfracaoId, dto);
+
+            _logger.LogInformation(
+                "Recurso {RecursoId} criado com sucesso para o processo {ProcessoInfracaoId}",
+                recurso.Id,
+                processoInfracaoId);
 
             return CreatedAtAction(
                 nameof(FindAllByProcessoInfracaoId),
                 new { processoInfracaoId },
                 recurso);
         }
+        catch (KeyNotFoundException ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Processo de infração {ProcessoInfracaoId} não encontrado",
+                processoInfracaoId);
+
+            return NotFound(new { mensagem = ex.Message });
+        }
         catch (InvalidOperationException ex)
         {
-            if (ex.Message.Contains("não encontrado"))
-                return NotFound(new { message = ex.Message });
+            _logger.LogWarning(
+                ex,
+                "Não foi possível criar recurso para o processo {ProcessoInfracaoId}",
+                processoInfracaoId);
 
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { mensagem = ex.Message });
+        }
+        catch (ConflictException ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Conflito ao criar recurso para o processo {ProcessoInfracaoId}",
+                processoInfracaoId);
+
+            return Conflict(new { mensagem = ex.Message });
         }
     }
 
@@ -47,6 +82,10 @@ public class RecursoController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public IActionResult FindAllByProcessoInfracaoId(long processoInfracaoId)
     {
+        _logger.LogInformation(
+            "Buscando recursos do processo de infração {ProcessoInfracaoId}",
+            processoInfracaoId);
+
         try
         {
             var recursos = _recursoService
@@ -54,12 +93,16 @@ public class RecursoController : ControllerBase
 
             return Ok(recursos);
         }
-        catch (InvalidOperationException ex)
+        catch (KeyNotFoundException ex)
         {
-            return NotFound(new { message = ex.Message });
+            _logger.LogWarning(
+                ex,
+                "Processo de infração {ProcessoInfracaoId} não encontrado ao consultar recursos",
+                processoInfracaoId);
+
+            return NotFound(new { mensagem = ex.Message });
         }
     }
-
 
     [HttpPut("{recursoId:long}/decisao")]
     [ProducesResponseType(typeof(RecursoDTO), StatusCodes.Status200OK)]
@@ -70,6 +113,11 @@ public class RecursoController : ControllerBase
         long recursoId,
         [FromBody] DecidirRecursoDTO dto)
     {
+        _logger.LogInformation(
+            "Registrando decisão do recurso {RecursoId} do processo {ProcessoInfracaoId}",
+            recursoId,
+            processoInfracaoId);
+
         try
         {
             var recurso = _recursoService.Decidir(
@@ -77,15 +125,29 @@ public class RecursoController : ControllerBase
                 recursoId,
                 dto);
 
+            _logger.LogInformation(
+                "Decisão do recurso {RecursoId} registrada com sucesso",
+                recursoId);
+
             return Ok(recurso);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Processo de infração {ProcessoInfracaoId} não encontrado",
+                processoInfracaoId);
+
+            return NotFound(new { mensagem = ex.Message });
         }
         catch (InvalidOperationException ex)
         {
-            if (ex.Message.Contains("não encontrado"))
-                return NotFound(new { message = ex.Message });
+            _logger.LogWarning(
+                ex,
+                "Não foi possível decidir o recurso {RecursoId}",
+                recursoId);
 
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { mensagem = ex.Message });
         }
     }
-
 }

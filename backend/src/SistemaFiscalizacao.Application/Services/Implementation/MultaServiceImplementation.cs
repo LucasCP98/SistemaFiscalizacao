@@ -1,5 +1,5 @@
-﻿
-using SistemaFiscalizacao.Application.DTOs.Multa;
+﻿using SistemaFiscalizacao.Application.DTOs.Multa;
+using SistemaFiscalizacao.Application.Exceptions;
 using SistemaFiscalizacao.Application.Services;
 using SistemaFiscalizacao.Domain.Entities;
 using SistemaFiscalizacao.Domain.Enums;
@@ -32,7 +32,7 @@ public class MultaServiceImplementation : IMultaService
         var processo = _processoRepository.FindById(processoInfracaoId);
 
         if (processo == null)
-            throw new InvalidOperationException("Processo de infração não encontrado.");
+            throw new KeyNotFoundException("Processo de infração não encontrado.");
 
         if (processo.Status != StatusProcessoInfracao.Aberto)
             throw new InvalidOperationException(
@@ -42,7 +42,7 @@ public class MultaServiceImplementation : IMultaService
             .FirstOrDefault(m => m.ProcessoInfracaoId == processoInfracaoId);
 
         if (multaExistente != null)
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 "Já existe uma multa vinculada a este processo.");
 
         if (dto.Valor < ValorMinimoPermitido ||
@@ -53,7 +53,8 @@ public class MultaServiceImplementation : IMultaService
         }
 
         if (string.IsNullOrWhiteSpace(dto.Descricao))
-            throw new InvalidOperationException("A descrição da multa é obrigatória.");
+            throw new InvalidOperationException(
+                "A descrição da multa é obrigatória.");
 
         var dataAplicacao = DateTime.UtcNow;
 
@@ -83,6 +84,11 @@ public class MultaServiceImplementation : IMultaService
 
     public MultaDTO? FindByProcessoInfracaoId(long processoInfracaoId)
     {
+        var processo = _processoRepository.FindById(processoInfracaoId);
+
+        if (processo == null)
+            throw new KeyNotFoundException("Processo de infração não encontrado.");
+
         var multa = _multaRepository.FindAll()
             .FirstOrDefault(m => m.ProcessoInfracaoId == processoInfracaoId);
 

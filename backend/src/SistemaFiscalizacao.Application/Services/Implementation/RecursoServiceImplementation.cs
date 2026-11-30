@@ -1,5 +1,6 @@
 ﻿
 using SistemaFiscalizacao.Application.DTOs.Recurso;
+using SistemaFiscalizacao.Application.Exceptions;
 using SistemaFiscalizacao.Application.Services;
 using SistemaFiscalizacao.Domain.Entities;
 using SistemaFiscalizacao.Domain.Enums;
@@ -32,7 +33,7 @@ public class RecursoServiceImplementation : IRecursoService
         var processo = _processoRepository.FindById(processoInfracaoId);
 
         if (processo == null)
-            throw new InvalidOperationException(
+            throw new KeyNotFoundException(
                 "Processo de infração não encontrado.");
 
         if (processo.Status != StatusProcessoInfracao.AguardandoPagamento)
@@ -52,7 +53,7 @@ public class RecursoServiceImplementation : IRecursoService
                 r.Status == StatusRecurso.Pendente);
 
         if (recursoPendente)
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 "Já existe um recurso pendente para este processo.");
 
         if (string.IsNullOrWhiteSpace(dto.Justificativa))
@@ -87,7 +88,7 @@ public class RecursoServiceImplementation : IRecursoService
         var processo = _processoRepository.FindById(processoInfracaoId);
 
         if (processo == null)
-            throw new InvalidOperationException(
+            throw new KeyNotFoundException(
                 "Processo de infração não encontrado.");
 
         return _recursoRepository.FindAll()
@@ -97,22 +98,6 @@ public class RecursoServiceImplementation : IRecursoService
             .ToList();
     }
 
-    private static RecursoDTO MapearDTO(Recurso recurso)
-    {
-        return new RecursoDTO
-        {
-            Id = recurso.Id,
-            ProcessoInfracaoId = recurso.ProcessoInfracaoId,
-            Justificativa = recurso.Justificativa,
-            DataApresentacao = recurso.DataApresentacao,
-            Status = recurso.Status,
-            Decisao = recurso.Decisao,
-            DataDecisao = recurso.DataDecisao,
-            DataCriacao = recurso.DataCriacao
-        };
-    }
-
-
     public RecursoDTO Decidir(
         long processoInfracaoId,
         long recursoId,
@@ -121,7 +106,7 @@ public class RecursoServiceImplementation : IRecursoService
         var processo = _processoRepository.FindById(processoInfracaoId);
 
         if (processo == null)
-            throw new InvalidOperationException(
+            throw new KeyNotFoundException(
                 "Processo de infração não encontrado.");
 
         var recurso = _recursoRepository.FindById(recursoId);
@@ -151,14 +136,9 @@ public class RecursoServiceImplementation : IRecursoService
         recurso.Decisao = dto.Decisao.Trim();
         recurso.DataDecisao = DateTime.UtcNow;
 
-        if (dto.Status == StatusRecurso.Deferido)
-        {
-            processo.Status = StatusProcessoInfracao.Cancelado;
-        }
-        else
-        {
-            processo.Status = StatusProcessoInfracao.AguardandoPagamento;
-        }
+        processo.Status = dto.Status == StatusRecurso.Deferido
+            ? StatusProcessoInfracao.Cancelado
+            : StatusProcessoInfracao.AguardandoPagamento;
 
         _transactionManager.ExecuteInTransaction(() =>
         {
@@ -169,4 +149,18 @@ public class RecursoServiceImplementation : IRecursoService
         return MapearDTO(recurso);
     }
 
+    private static RecursoDTO MapearDTO(Recurso recurso)
+    {
+        return new RecursoDTO
+        {
+            Id = recurso.Id,
+            ProcessoInfracaoId = recurso.ProcessoInfracaoId,
+            Justificativa = recurso.Justificativa,
+            DataApresentacao = recurso.DataApresentacao,
+            Status = recurso.Status,
+            Decisao = recurso.Decisao,
+            DataDecisao = recurso.DataDecisao,
+            DataCriacao = recurso.DataCriacao
+        };
+    }
 }
