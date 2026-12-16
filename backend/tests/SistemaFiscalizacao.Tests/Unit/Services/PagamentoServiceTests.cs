@@ -16,6 +16,7 @@ namespace SistemaFiscalizacao.Tests.Services
         private readonly Mock<IRepository<ProcessoInfracao>> _processoRepository;
         private readonly Mock<IRepository<Multa>> _multaRepository;
         private readonly Mock<IRepository<Pagamento>> _pagamentoRepository;
+        private readonly Mock<IRepository<Denuncia>> _denunciaRepository;
         private readonly Mock<ITransactionManager> _transactionManager;
 
         private readonly PagamentoServiceImplementation _service;
@@ -25,6 +26,7 @@ namespace SistemaFiscalizacao.Tests.Services
             _processoRepository = new Mock<IRepository<ProcessoInfracao>>();
             _multaRepository = new Mock<IRepository<Multa>>();
             _pagamentoRepository = new Mock<IRepository<Pagamento>>();
+            _denunciaRepository = new Mock<IRepository<Denuncia>>();
             _transactionManager = new Mock<ITransactionManager>();
 
             _transactionManager
@@ -35,6 +37,7 @@ namespace SistemaFiscalizacao.Tests.Services
                 _processoRepository.Object,
                 _multaRepository.Object,
                 _pagamentoRepository.Object,
+                _denunciaRepository.Object,
                 _transactionManager.Object);
         }
 
@@ -43,10 +46,12 @@ namespace SistemaFiscalizacao.Tests.Services
         {
             var processo = CriarProcesso();
             var multa = CriarMulta();
+            var denuncia = CriarDenuncia();
 
             ConfigurarProcesso(processo);
             ConfigurarMulta(multa);
             ConfigurarPagamentos();
+            ConfigurarDenuncia(denuncia);
 
             var dto = CriarDTO();
 
@@ -56,7 +61,13 @@ namespace SistemaFiscalizacao.Tests.Services
             Assert.Equal(processo.Id, resultado.ProcessoInfracaoId);
             Assert.Equal(1500m, resultado.ValorPago);
             Assert.Equal(FormaPagamento.Pix, resultado.FormaPagamento);
+
             Assert.Equal(StatusProcessoInfracao.Pago, processo.Status);
+
+            Assert.Equal(StatusDenuncia.Encerrada, denuncia.Status);
+            Assert.Equal(
+                ResultadoDenuncia.EncerradaComInfracao,
+                denuncia.Resultado);
 
             _pagamentoRepository.Verify(
                 r => r.Create(It.Is<Pagamento>(p =>
@@ -66,6 +77,10 @@ namespace SistemaFiscalizacao.Tests.Services
 
             _processoRepository.Verify(
                 r => r.Update(processo),
+                Times.Once);
+
+            _denunciaRepository.Verify(
+                r => r.Update(denuncia),
                 Times.Once);
 
             _transactionManager.Verify(
@@ -100,9 +115,11 @@ namespace SistemaFiscalizacao.Tests.Services
         public void Create_DeveLancarExcecaoQuandoMultaNaoExistir()
         {
             var processo = CriarProcesso();
+            var denuncia = CriarDenuncia();
 
             ConfigurarProcesso(processo);
             ConfigurarMultas();
+            ConfigurarDenuncia(denuncia);
 
             Assert.Throws<InvalidOperationException>(
                 () => _service.Create(processo.Id, CriarDTO()));
@@ -112,9 +129,11 @@ namespace SistemaFiscalizacao.Tests.Services
         public void Create_DeveLancarExcecaoQuandoPagamentoJaExistir()
         {
             var processo = CriarProcesso();
+            var denuncia = CriarDenuncia();
 
             ConfigurarProcesso(processo);
             ConfigurarMulta(CriarMulta());
+            ConfigurarDenuncia(denuncia);
 
             _pagamentoRepository
                 .Setup(r => r.FindAll())
@@ -136,10 +155,12 @@ namespace SistemaFiscalizacao.Tests.Services
         public void Create_DeveLancarExcecaoQuandoValorForDiferenteDaMulta()
         {
             var processo = CriarProcesso();
+            var denuncia = CriarDenuncia();
 
             ConfigurarProcesso(processo);
             ConfigurarMulta(CriarMulta());
             ConfigurarPagamentos();
+            ConfigurarDenuncia(denuncia);
 
             var dto = CriarDTO();
             dto.ValorPago = 1000m;
@@ -152,10 +173,12 @@ namespace SistemaFiscalizacao.Tests.Services
         public void Create_DeveLancarExcecaoQuandoFormaPagamentoForInvalida()
         {
             var processo = CriarProcesso();
+            var denuncia = CriarDenuncia();
 
             ConfigurarProcesso(processo);
             ConfigurarMulta(CriarMulta());
             ConfigurarPagamentos();
+            ConfigurarDenuncia(denuncia);
 
             var dto = CriarDTO();
             dto.FormaPagamento = (FormaPagamento)99;
@@ -237,6 +260,13 @@ namespace SistemaFiscalizacao.Tests.Services
                 .Returns(new List<Pagamento>());
         }
 
+        private void ConfigurarDenuncia(Denuncia denuncia)
+        {
+            _denunciaRepository
+                .Setup(r => r.FindById(denuncia.Id))
+                .Returns(denuncia);
+        }
+
         private static ProcessoInfracao CriarProcesso()
         {
             return new ProcessoInfracao
@@ -257,6 +287,16 @@ namespace SistemaFiscalizacao.Tests.Services
                 Valor = 1500m,
                 ValorMinimo = 500m,
                 ValorMaximo = 5000m
+            };
+        }
+
+        private static Denuncia CriarDenuncia()
+        {
+            return new Denuncia
+            {
+                Id = 1,
+                Status = StatusDenuncia.EmProcessoDeInfracao,
+                Resultado = null
             };
         }
 

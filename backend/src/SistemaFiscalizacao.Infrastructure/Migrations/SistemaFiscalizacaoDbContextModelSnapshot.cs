@@ -283,7 +283,8 @@ namespace SistemaFiscalizacao.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("NotificacaoId");
+                    b.HasIndex("NotificacaoId")
+                        .IsUnique();
 
                     b.ToTable("Regularizacoes");
                 });

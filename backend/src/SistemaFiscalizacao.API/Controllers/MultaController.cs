@@ -1,7 +1,5 @@
-﻿
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using SistemaFiscalizacao.Application.DTOs.Multa;
-using SistemaFiscalizacao.Application.Exceptions;
 using SistemaFiscalizacao.Application.Services;
 
 namespace SistemaFiscalizacao.API.Controllers;
@@ -21,6 +19,9 @@ public class MultaController : ControllerBase
         _logger = logger;
     }
 
+    /// <summary>
+    /// Aplica uma multa ao processo de infração.
+    /// </summary>
     [HttpPost]
     [ProducesResponseType(typeof(MultaDTO), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -34,49 +35,22 @@ public class MultaController : ControllerBase
             "Criando multa para o processo de infração {ProcessoInfracaoId}",
             processoInfracaoId);
 
-        try
-        {
-            var multa = _multaService.Create(processoInfracaoId, dto);
+        var multa = _multaService.Create(processoInfracaoId, dto);
 
-            _logger.LogInformation(
-                "Multa {MultaId} criada com sucesso para o processo {ProcessoInfracaoId}",
-                multa.Id,
-                processoInfracaoId);
+        _logger.LogInformation(
+            "Multa {MultaId} criada com sucesso para o processo {ProcessoInfracaoId}",
+            multa.Id,
+            processoInfracaoId);
 
-            return CreatedAtAction(
-                nameof(FindByProcessoInfracaoId),
-                new { processoInfracaoId },
-                multa);
-        }
-        catch (KeyNotFoundException ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "Processo de infração {ProcessoInfracaoId} não encontrado",
-                processoInfracaoId);
-
-            return NotFound(new { mensagem = ex.Message });
-        }
-        catch (InvalidOperationException ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "Não foi possível criar multa para o processo {ProcessoInfracaoId}",
-                processoInfracaoId);
-
-            return BadRequest(new { mensagem = ex.Message });
-        }
-        catch (ConflictException ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "Conflito ao criar multa para o processo {ProcessoInfracaoId}",
-                processoInfracaoId);
-
-            return Conflict(new { mensagem = ex.Message });
-        }
+        return CreatedAtAction(
+            nameof(FindByProcessoInfracaoId),
+            new { processoInfracaoId },
+            multa);
     }
 
+    /// <summary>
+    /// Busca a multa de um processo de infração.
+    /// </summary>
     [HttpGet]
     [ProducesResponseType(typeof(MultaDTO), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -99,6 +73,11 @@ public class MultaController : ControllerBase
                 mensagem = "Multa não encontrada para este processo."
             });
         }
+
+        _logger.LogInformation(
+            "Multa {MultaId} encontrada para o processo {ProcessoInfracaoId}",
+            multa.Id,
+            processoInfracaoId);
 
         return Ok(multa);
     }

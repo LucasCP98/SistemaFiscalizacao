@@ -1,7 +1,5 @@
-﻿
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using SistemaFiscalizacao.Application.DTOs.Denuncia;
-using SistemaFiscalizacao.Application.Exceptions;
 using SistemaFiscalizacao.Application.Services;
 
 namespace SistemaFiscalizacao.API.Controllers;
@@ -20,7 +18,9 @@ public class DenunciaController : ControllerBase
         _denunciaService = denunciaService;
         _logger = logger;
     }
-
+    /// <summary>
+    /// Lista todas as denúncias.
+    /// </summary>
     [HttpGet]
     [ProducesResponseType(typeof(List<DenunciaDTO>), StatusCodes.Status200OK)]
     public IActionResult Get()
@@ -30,6 +30,9 @@ public class DenunciaController : ControllerBase
         return Ok(_denunciaService.FindAll());
     }
 
+    /// <summary>
+    /// Busca uma denúncia pelo ID.
+    /// </summary>
     [HttpGet("{id:long}")]
     [ProducesResponseType(typeof(DenunciaDTO), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -47,12 +50,18 @@ public class DenunciaController : ControllerBase
                 "Denúncia com ID {Id} não encontrada",
                 id);
 
-            return NotFound();
+            return NotFound(new
+            {
+                mensagem = "Denúncia não encontrada."
+            });
         }
 
         return Ok(denuncia);
     }
 
+    /// <summary>
+    /// Cadastra uma nova denúncia.
+    /// </summary>
     [HttpPost]
     [ProducesResponseType(typeof(DenunciaDTO), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -72,10 +81,14 @@ public class DenunciaController : ControllerBase
             createdDenuncia);
     }
 
+    /// <summary>
+    /// Atualiza os dados de uma denúncia.
+    /// </summary>
     [HttpPatch("{id:long}/status")]
     [ProducesResponseType(typeof(DenunciaDTO), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public IActionResult AlterarStatus(
         long id,
         [FromBody] AlterarStatusDenunciaDTO dto)
@@ -84,51 +97,24 @@ public class DenunciaController : ControllerBase
             "Alterando status da denúncia {Id}",
             id);
 
-        try
+        var denuncia = _denunciaService.AlterarStatus(id, dto);
+
+        if (denuncia is null)
         {
-            var denuncia = _denunciaService.AlterarStatus(id, dto);
-
-            if (denuncia is null)
-            {
-                _logger.LogWarning(
-                    "Denúncia com ID {Id} não encontrada para alteração de status",
-                    id);
-
-                return NotFound();
-            }
-
-            _logger.LogInformation(
-                "Status da denúncia {Id} alterado com sucesso",
+            _logger.LogWarning(
+                "Denúncia com ID {Id} não encontrada para alteração de status",
                 id);
 
-            return Ok(denuncia);
+            return NotFound(new
+            {
+                mensagem = "Denúncia não encontrada."
+            });
         }
-        catch (KeyNotFoundException ex)
-        {
-            _logger.LogWarning(
-                "Denúncia com ID {Id} não encontrada: {Mensagem}",
-                id,
-                ex.Message);
 
-            return NotFound(new { mensagem = ex.Message });
-        }
-        catch (InvalidOperationException ex)
-        {
-            _logger.LogWarning(
-                "Não foi possível alterar o status da denúncia {Id}: {Mensagem}",
-                id,
-                ex.Message);
+        _logger.LogInformation(
+            "Status da denúncia {Id} alterado com sucesso",
+            id);
 
-            return BadRequest(new { mensagem = ex.Message });
-        }
-        catch (ConflictException ex)
-        {
-            _logger.LogWarning(
-                "Conflito ao alterar status da denúncia {Id}: {Mensagem}",
-                id,
-                ex.Message);
-
-            return Conflict(new { mensagem = ex.Message });
-        }
+        return Ok(denuncia);
     }
 }

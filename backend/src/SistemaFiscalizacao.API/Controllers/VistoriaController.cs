@@ -1,5 +1,4 @@
-﻿
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using SistemaFiscalizacao.Application.DTOs.Vistoria;
 using SistemaFiscalizacao.Application.Services;
 
@@ -20,6 +19,9 @@ public class VistoriaController : ControllerBase
         _logger = logger;
     }
 
+    /// <summary>
+    /// Registra uma vistoria para a denúncia.
+    /// </summary>
     [HttpPost]
     [ProducesResponseType(typeof(VistoriaDTO), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -32,36 +34,15 @@ public class VistoriaController : ControllerBase
             "Criando vistoria para a denúncia {DenunciaId}",
             denunciaId);
 
-        try
-        {
-            var vistoria = _vistoriaService.Create(denunciaId, dto);
+        var vistoria = _vistoriaService.Create(denunciaId, dto);
 
-            _logger.LogInformation(
-                "Vistoria {VistoriaId} criada para a denúncia {DenunciaId}",
-                vistoria.Id,
-                denunciaId);
+        _logger.LogInformation(
+            "Vistoria {VistoriaId} criada para a denúncia {DenunciaId}",
+            vistoria.Id,
+            denunciaId);
 
-            return Created(
-                $"/api/denuncias/{denunciaId}/vistorias/{vistoria.Id}",
-                vistoria);
-        }
-        catch (KeyNotFoundException ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "Recurso não encontrado ao criar vistoria para a denúncia {DenunciaId}",
-                denunciaId);
-
-            return NotFound(new { mensagem = ex.Message });
-        }
-        catch (InvalidOperationException ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "Não foi possível criar vistoria para a denúncia {DenunciaId}",
-                denunciaId);
-
-            return BadRequest(new { mensagem = ex.Message });
-        }
+        return StatusCode(
+            StatusCodes.Status201Created,
+            vistoria);
     }
 }

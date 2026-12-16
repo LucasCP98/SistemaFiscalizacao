@@ -1,4 +1,5 @@
-﻿using Moq;
+﻿
+using Moq;
 using SistemaFiscalizacao.Application.DTOs.ProcessoInfracao;
 using SistemaFiscalizacao.Application.Exceptions;
 using SistemaFiscalizacao.Application.Services.Implementation;
@@ -226,13 +227,16 @@ public class ProcessoInfracaoServiceTests
     [Fact]
     public void FindByDenunciaId_WithExistingProcess_ShouldReturnDTO()
     {
+        var denuncia = CriarDenuncia();
         var processo = CriarProcesso();
+
+        ConfigurarDenuncia(denuncia);
 
         _processoRepository
             .Setup(x => x.FindAll())
             .Returns(new List<ProcessoInfracao> { processo });
 
-        var resultado = _service.FindByDenunciaId(processo.DenunciaId);
+        var resultado = _service.FindByDenunciaId(denuncia.Id);
 
         Assert.NotNull(resultado);
         Assert.Equal(processo.Id, resultado.Id);
@@ -243,16 +247,38 @@ public class ProcessoInfracaoServiceTests
     [Fact]
     public void FindByDenunciaId_WithoutProcess_ShouldReturnNull()
     {
+        var denuncia = CriarDenuncia();
+
+        ConfigurarDenuncia(denuncia);
+
         _processoRepository
             .Setup(x => x.FindAll())
             .Returns(new List<ProcessoInfracao>());
 
-        var resultado = _service.FindByDenunciaId(999);
+        var resultado = _service.FindByDenunciaId(denuncia.Id);
 
         Assert.Null(resultado);
     }
 
-    // Cenário 12: Selecionar a última vistoria
+    // Cenário 12: Busca por denúncia inexistente
+    [Fact]
+    public void FindByDenunciaId_WithNonexistentDenuncia_ShouldThrowException()
+    {
+        _denunciaRepository
+            .Setup(x => x.FindById(999))
+            .Returns((Denuncia)null!);
+
+        var exception = Assert.Throws<KeyNotFoundException>(
+            () => _service.FindByDenunciaId(999));
+
+        Assert.Equal("Denúncia não encontrada.", exception.Message);
+
+        _processoRepository.Verify(
+            x => x.FindAll(),
+            Times.Never);
+    }
+
+    // Cenário 13: Selecionar a última vistoria
     [Fact]
     public void Create_ShouldUseLatestInspection()
     {
@@ -277,7 +303,7 @@ public class ProcessoInfracaoServiceTests
         Assert.Equal(segundaVistoria.Id, resultado.VistoriaId);
     }
 
-    // Cenário 13: Remover espaços da descrição
+    // Cenário 14: Remover espaços da descrição
     [Fact]
     public void Create_ShouldTrimDescription()
     {

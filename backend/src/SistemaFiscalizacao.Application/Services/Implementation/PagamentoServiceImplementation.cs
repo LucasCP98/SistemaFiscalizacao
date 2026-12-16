@@ -14,17 +14,20 @@ namespace SistemaFiscalizacao.Application.Services.Implementation
         private readonly IRepository<ProcessoInfracao> _processoRepository;
         private readonly IRepository<Multa> _multaRepository;
         private readonly IRepository<Pagamento> _pagamentoRepository;
+        private readonly IRepository<Denuncia> _denunciaRepository;
         private readonly ITransactionManager _transactionManager;
 
         public PagamentoServiceImplementation(
             IRepository<ProcessoInfracao> processoRepository,
             IRepository<Multa> multaRepository,
             IRepository<Pagamento> pagamentoRepository,
+            IRepository<Denuncia> denunciaRepository,
             ITransactionManager transactionManager)
         {
             _processoRepository = processoRepository;
             _multaRepository = multaRepository;
             _pagamentoRepository = pagamentoRepository;
+            _denunciaRepository = denunciaRepository;
             _transactionManager = transactionManager;
         }
 
@@ -41,6 +44,12 @@ namespace SistemaFiscalizacao.Application.Services.Implementation
             if (processo.Status != StatusProcessoInfracao.AguardandoPagamento)
                 throw new InvalidOperationException(
                     "O processo não está aguardando pagamento.");
+
+            var denuncia = _denunciaRepository.FindById(processo.DenunciaId);
+
+            if (denuncia == null)
+                throw new KeyNotFoundException(
+                    "Denúncia vinculada ao processo não encontrada.");
 
             var multa = _multaRepository.FindAll()
                 .FirstOrDefault(m => m.ProcessoInfracaoId == processoInfracaoId);
@@ -83,8 +92,11 @@ namespace SistemaFiscalizacao.Application.Services.Implementation
                 _pagamentoRepository.Create(pagamento);
 
                 processo.Status = StatusProcessoInfracao.Pago;
-
                 _processoRepository.Update(processo);
+
+                denuncia.Status = StatusDenuncia.Encerrada;
+                denuncia.Resultado = ResultadoDenuncia.EncerradaComInfracao;
+                _denunciaRepository.Update(denuncia);
             });
 
             return MapearDTO(pagamento);

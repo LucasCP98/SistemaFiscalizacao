@@ -1,7 +1,6 @@
 ﻿
 using Microsoft.AspNetCore.Mvc;
 using SistemaFiscalizacao.Application.DTOs.Regularizacao;
-using SistemaFiscalizacao.Application.Exceptions;
 using SistemaFiscalizacao.Application.Services;
 
 namespace SistemaFiscalizacao.API.Controllers;
@@ -21,6 +20,9 @@ public class RegularizacaoController : ControllerBase
         _logger = logger;
     }
 
+    /// <summary>
+    /// Registra a regularização da notificação.
+    /// </summary>
     [HttpPost]
     [ProducesResponseType(typeof(RegularizacaoDTO), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -36,46 +38,17 @@ public class RegularizacaoController : ControllerBase
             denunciaId,
             notificacaoId);
 
-        try
-        {
-            var regularizacao = _regularizacaoService.Create(
-                denunciaId,
-                notificacaoId,
-                dto);
+        var regularizacao = _regularizacaoService.Create(
+            denunciaId,
+            notificacaoId,
+            dto);
 
-            _logger.LogInformation(
-                "Regularização {RegularizacaoId} registrada com sucesso",
-                regularizacao.Id);
+        _logger.LogInformation(
+            "Regularização {RegularizacaoId} registrada com sucesso",
+            regularizacao.Id);
 
-            return StatusCode(
-                StatusCodes.Status201Created,
-                regularizacao);
-        }
-        catch (KeyNotFoundException ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "Denúncia ou notificação não encontrada ao registrar regularização");
-
-            return NotFound(new { mensagem = ex.Message });
-        }
-        catch (InvalidOperationException ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "Não foi possível registrar regularização para a notificação {NotificacaoId}",
-                notificacaoId);
-
-            return BadRequest(new { mensagem = ex.Message });
-        }
-        catch (ConflictException ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "Conflito ao registrar regularização para a notificação {NotificacaoId}",
-                notificacaoId);
-
-            return Conflict(new { mensagem = ex.Message });
-        }
+        return StatusCode(
+            StatusCodes.Status201Created,
+            regularizacao);
     }
 }

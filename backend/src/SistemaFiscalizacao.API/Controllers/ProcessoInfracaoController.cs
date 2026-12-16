@@ -1,7 +1,5 @@
-﻿
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using SistemaFiscalizacao.Application.DTOs.ProcessoInfracao;
-using SistemaFiscalizacao.Application.Exceptions;
 using SistemaFiscalizacao.Application.Services;
 
 namespace SistemaFiscalizacao.API.Controllers;
@@ -21,6 +19,9 @@ public class ProcessoInfracaoController : ControllerBase
         _logger = logger;
     }
 
+    /// <summary>
+    /// Abre um processo de infração.
+    /// </summary>
     [HttpPost("denuncias/{denunciaId:long}/processos-infracao")]
     [ProducesResponseType(typeof(ProcessoInfracaoDTO), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -34,48 +35,21 @@ public class ProcessoInfracaoController : ControllerBase
             "Criando processo de infração para a denúncia {DenunciaId}",
             denunciaId);
 
-        try
-        {
-            var processo = _processoInfracaoService.Create(denunciaId, dto);
+        var processo = _processoInfracaoService.Create(denunciaId, dto);
 
-            _logger.LogInformation(
-                "Processo de infração {ProcessoId} criado com sucesso",
-                processo.Id);
+        _logger.LogInformation(
+            "Processo de infração {ProcessoId} criado com sucesso",
+            processo.Id);
 
-            return CreatedAtAction(
-                nameof(FindById),
-                new { id = processo.Id },
-                processo);
-        }
-        catch (KeyNotFoundException ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "Denúncia {DenunciaId} não encontrada",
-                denunciaId);
-
-            return NotFound(new { mensagem = ex.Message });
-        }
-        catch (InvalidOperationException ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "Não foi possível criar processo de infração para a denúncia {DenunciaId}",
-                denunciaId);
-
-            return BadRequest(new { mensagem = ex.Message });
-        }
-        catch (ConflictException ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "Conflito ao criar processo de infração para a denúncia {DenunciaId}",
-                denunciaId);
-
-            return Conflict(new { mensagem = ex.Message });
-        }
+        return CreatedAtAction(
+            nameof(FindById),
+            new { id = processo.Id },
+            processo);
     }
 
+    /// <summary>
+    /// Busca um processo de infração pelo ID.
+    /// </summary>
     [HttpGet("processos-infracao/{id:long}")]
     [ProducesResponseType(typeof(ProcessoInfracaoDTO), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -102,6 +76,9 @@ public class ProcessoInfracaoController : ControllerBase
         return Ok(processo);
     }
 
+    /// <summary>
+    /// Busca o processo de infração de uma denúncia.
+    /// </summary>
     [HttpGet("denuncias/{denunciaId:long}/processos-infracao")]
     [ProducesResponseType(typeof(ProcessoInfracaoDTO), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

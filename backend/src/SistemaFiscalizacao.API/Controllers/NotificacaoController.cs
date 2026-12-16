@@ -1,13 +1,12 @@
 ﻿
 using Microsoft.AspNetCore.Mvc;
 using SistemaFiscalizacao.Application.DTOs.Notificacao;
-using SistemaFiscalizacao.Application.Exceptions;
 using SistemaFiscalizacao.Application.Services;
 
 namespace SistemaFiscalizacao.API.Controllers;
 
 [ApiController]
-[Route("api/denuncias/{denunciaId:long}/vistorias/{vistoriaId:long}/notificacoes")]
+[Route("api/denuncias/{denunciaId:long}")]
 public class NotificacaoController : ControllerBase
 {
     private readonly INotificacaoService _notificacaoService;
@@ -21,7 +20,10 @@ public class NotificacaoController : ControllerBase
         _logger = logger;
     }
 
-    [HttpPost]
+    /// <summary>
+    /// Emite uma notificação para a denúncia.
+    /// </summary>
+    [HttpPost("vistorias/{vistoriaId:long}/notificacoes")]
     [ProducesResponseType(typeof(NotificacaoDTO), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -36,49 +38,24 @@ public class NotificacaoController : ControllerBase
             denunciaId,
             vistoriaId);
 
-        try
-        {
-            var notificacao = _notificacaoService.Create(
-                denunciaId,
-                vistoriaId,
-                dto);
+        var notificacao = _notificacaoService.Create(
+            denunciaId,
+            vistoriaId,
+            dto);
 
-            _logger.LogInformation(
-                "Notificação {NotificacaoId} criada com sucesso",
-                notificacao.Id);
+        _logger.LogInformation(
+            "Notificação {NotificacaoId} criada com sucesso",
+            notificacao.Id);
 
-            return StatusCode(
-                StatusCodes.Status201Created,
-                notificacao);
-        }
-        catch (KeyNotFoundException ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "Recurso não encontrado ao criar notificação");
-
-            return NotFound(new { mensagem = ex.Message });
-        }
-        catch (InvalidOperationException ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "Não foi possível criar a notificação");
-
-            return BadRequest(new { mensagem = ex.Message });
-        }
-        catch (ConflictException ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "Conflito ao criar notificação para a vistoria {VistoriaId}",
-                vistoriaId);
-
-            return Conflict(new { mensagem = ex.Message });
-        }
+        return StatusCode(
+            StatusCodes.Status201Created,
+            notificacao);
     }
 
-    [HttpGet("/api/denuncias/{denunciaId:long}/notificacoes")]
+    /// <summary>
+    /// Lista as notificações da denúncia.
+    /// </summary>
+    [HttpGet("notificacoes")]
     [ProducesResponseType(typeof(List<NotificacaoDTO>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public IActionResult FindAllByDenunciaId(
@@ -88,21 +65,9 @@ public class NotificacaoController : ControllerBase
             "Buscando notificações da denúncia {DenunciaId}",
             denunciaId);
 
-        try
-        {
-            var notificacoes = _notificacaoService
-                .FindAllByDenunciaId(denunciaId);
+        var notificacoes = _notificacaoService
+            .FindAllByDenunciaId(denunciaId);
 
-            return Ok(notificacoes);
-        }
-        catch (KeyNotFoundException ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "Denúncia {DenunciaId} não encontrada ao consultar notificações",
-                denunciaId);
-
-            return NotFound(new { mensagem = ex.Message });
-        }
+        return Ok(notificacoes);
     }
 }

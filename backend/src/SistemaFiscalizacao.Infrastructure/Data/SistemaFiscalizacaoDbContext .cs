@@ -24,7 +24,7 @@ namespace SistemaFiscalizacao.Infrastructure.Data
         {
             base.OnModelCreating(modelBuilder);
 
-            // Vistoria -> Denuncia
+            // Vistoria -> Denuncia (1:N)
             modelBuilder.Entity<Vistoria>()
                 .HasOne(v => v.Denuncia)
                 .WithMany()
@@ -36,14 +36,14 @@ namespace SistemaFiscalizacao.Infrastructure.Data
                 .HasIndex(v => new { v.DenunciaId, v.NumeroVistoria })
                 .IsUnique();
 
-            // Notificacao -> Denuncia
+            // Notificacao -> Denuncia (1:N)
             modelBuilder.Entity<Notificacao>()
                 .HasOne(n => n.Denuncia)
                 .WithMany()
                 .HasForeignKey(n => n.DenunciaId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Notificacao -> Vistoria
+            // Notificacao -> Vistoria (1:1)
             modelBuilder.Entity<Notificacao>()
                 .HasOne(n => n.Vistoria)
                 .WithMany()
@@ -55,21 +55,26 @@ namespace SistemaFiscalizacao.Infrastructure.Data
                 .HasIndex(n => n.VistoriaId)
                 .IsUnique();
 
-            // Regularizacao -> Notificacao
+            // Regularizacao -> Notificacao (1:1)
             modelBuilder.Entity<Regularizacao>()
                 .HasOne(r => r.Notificacao)
                 .WithMany()
                 .HasForeignKey(r => r.NotificacaoId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // ProcessoInfracao -> Denuncia
+            // Índice único: uma regularização por notificação
+            modelBuilder.Entity<Regularizacao>()
+                .HasIndex(r => r.NotificacaoId)
+                .IsUnique();
+
+            // ProcessoInfracao -> Denuncia (1:1)
             modelBuilder.Entity<ProcessoInfracao>()
                 .HasOne(p => p.Denuncia)
                 .WithMany()
                 .HasForeignKey(p => p.DenunciaId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // ProcessoInfracao -> Vistoria
+            // ProcessoInfracao -> Vistoria (N:1)
             modelBuilder.Entity<ProcessoInfracao>()
                 .HasOne(p => p.Vistoria)
                 .WithMany()

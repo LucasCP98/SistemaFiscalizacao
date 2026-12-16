@@ -1,8 +1,9 @@
 
+using Microsoft.AspNetCore.Mvc;
 using SistemaFiscalizacao.API.Configurations;
+using SistemaFiscalizacao.API.Middlewares;
 using SistemaFiscalizacao.Application.Services;
 using SistemaFiscalizacao.Application.Services.Implementation;
-using SistemaFiscalizacao.Domain.Entities;
 using SistemaFiscalizacao.Infrastructure.Repositories;
 using SistemaFiscalizacao.Infrastructure.Transactions;
 
@@ -12,6 +13,12 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddSerilogLogging();
 
 builder.Services.AddControllers().AddContentNegotiation();
+
+// Desabilita o mapeamento automático de respostas de erro para ProblemDetails
+builder.Services.Configure<ApiBehaviorOptions>(options =>
+{
+    options.SuppressMapClientErrors = true;
+});
 
 builder.Services.AddAuthorization();
 
@@ -39,6 +46,9 @@ builder.Services.AddScoped<IPagamentoService, PagamentoServiceImplementation>();
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 
 var app = builder.Build();
+
+// Middleware global de tratamento de exceções
+app.UseMiddleware<ExceptionMiddleware>();
 
 app.UseHttpsRedirection();
 

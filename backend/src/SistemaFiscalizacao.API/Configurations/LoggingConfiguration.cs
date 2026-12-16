@@ -7,14 +7,12 @@ namespace SistemaFiscalizacao.API.Configurations
         public static void AddSerilogLogging(this WebApplicationBuilder builder)
         {
             Log.Logger = new LoggerConfiguration()
-                .ReadFrom.Configuration(builder.Configuration)
+                .MinimumLevel.Information()
                 .Enrich.FromLogContext()
                 .WriteTo.Console()
-                .WriteTo.Debug()
                 .CreateLogger();
 
             builder.Host.UseSerilog();
-
         }
     }
 }

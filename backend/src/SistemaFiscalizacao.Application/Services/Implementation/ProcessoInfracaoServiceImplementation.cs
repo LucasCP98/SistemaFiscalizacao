@@ -1,5 +1,4 @@
-﻿
-using SistemaFiscalizacao.Application.DTOs.ProcessoInfracao;
+﻿using SistemaFiscalizacao.Application.DTOs.ProcessoInfracao;
 using SistemaFiscalizacao.Application.Exceptions;
 using SistemaFiscalizacao.Application.Services;
 using SistemaFiscalizacao.Domain.Entities;
@@ -104,6 +103,11 @@ public class ProcessoInfracaoServiceImplementation : IProcessoInfracaoService
 
     public ProcessoInfracaoDTO? FindByDenunciaId(long denunciaId)
     {
+        var denuncia = _denunciaRepository.FindById(denunciaId);
+
+        if (denuncia is null)
+            throw new KeyNotFoundException("Denúncia não encontrada.");
+
         var processo = _processoRepository
             .FindAll()
             .FirstOrDefault(p => p.DenunciaId == denunciaId);

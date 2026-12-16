@@ -119,7 +119,16 @@ public class DenunciaControllerTests
         var resultado = _controller.Get(999);
 
         // Assert
-        Assert.IsType<NotFoundResult>(resultado);
+        var notFoundResult = Assert.IsType<NotFoundObjectResult>(resultado);
+
+        Assert.Equal(404, notFoundResult.StatusCode);
+
+        var mensagem = notFoundResult.Value!
+            .GetType()
+            .GetProperty("mensagem")!
+            .GetValue(notFoundResult.Value);
+
+        Assert.Equal("Denúncia não encontrada.", mensagem);
 
         _serviceMock.Verify(
             service => service.FindById(999),
