@@ -1,4 +1,5 @@
 
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using SistemaFiscalizacao.API.Configurations;
 using SistemaFiscalizacao.API.Middlewares;
@@ -12,7 +13,28 @@ var builder = WebApplication.CreateBuilder(args);
 // Configuração de logs
 builder.AddSerilogLogging();
 
-builder.Services.AddControllers().AddContentNegotiation();
+// Configuração dos Controllers e serialização JSON
+builder.Services
+    .AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(
+            new JsonStringEnumConverter()
+        );
+    })
+    .AddContentNegotiation();
+
+// Configuração de CORS
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("Frontend", policy =>
+    {
+        policy
+            .WithOrigins("http://localhost:5173")
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});
 
 // Desabilita o mapeamento automático de respostas de erro para ProblemDetails
 builder.Services.Configure<ApiBehaviorOptions>(options =>
@@ -51,6 +73,9 @@ var app = builder.Build();
 app.UseMiddleware<ExceptionMiddleware>();
 
 app.UseHttpsRedirection();
+
+// Libera o acesso do Front-end
+app.UseCors("Frontend");
 
 app.UseAuthorization();
 
