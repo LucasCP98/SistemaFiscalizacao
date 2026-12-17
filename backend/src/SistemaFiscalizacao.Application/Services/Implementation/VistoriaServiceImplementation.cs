@@ -122,4 +122,27 @@ public class VistoriaServiceImplementation : IVistoriaService
             DataCriacao = vistoria.DataCriacao
         };
     }
+
+    public List<VistoriaDTO>? FindVistoriasByDenunciaId(long denunciaId)
+    {
+        var denuncia = _denunciaRepository.FindById(denunciaId);
+
+        if (denuncia is null)
+            return null;
+
+        return _vistoriaRepository
+            .FindAll()
+            .Where(v => v.DenunciaId == denunciaId)
+            .OrderBy(v => v.NumeroVistoria)
+            .Select(v => new VistoriaDTO
+            {
+                Id = v.Id,
+                DenunciaId = v.DenunciaId,
+                DataVistoria = v.DataVistoria,
+                Relato = v.Relato,
+                IrregularidadeIdentificada = v.IrregularidadeIdentificada,
+                DataCriacao = v.DataCriacao
+            })
+            .ToList();
+    }
 }

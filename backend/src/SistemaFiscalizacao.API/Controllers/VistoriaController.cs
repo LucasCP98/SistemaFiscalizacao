@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿
+using Microsoft.AspNetCore.Mvc;
 using SistemaFiscalizacao.Application.DTOs.Vistoria;
 using SistemaFiscalizacao.Application.Services;
 
@@ -44,5 +45,40 @@ public class VistoriaController : ControllerBase
         return StatusCode(
             StatusCodes.Status201Created,
             vistoria);
+    }
+
+    /// <summary>
+    /// Lista as vistorias vinculadas a uma denúncia.
+    /// </summary>
+    [HttpGet]
+    [ProducesResponseType(typeof(List<VistoriaDTO>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public IActionResult FindVistoriasByDenunciaId(long denunciaId)
+    {
+        _logger.LogInformation(
+            "Consultando vistorias da denúncia {DenunciaId}",
+            denunciaId);
+
+        var vistorias =
+            _vistoriaService.FindVistoriasByDenunciaId(denunciaId);
+
+        if (vistorias is null)
+        {
+            _logger.LogWarning(
+                "Denúncia {DenunciaId} não encontrada ao consultar vistorias",
+                denunciaId);
+
+            return NotFound(new
+            {
+                mensagem = "Denúncia não encontrada."
+            });
+        }
+
+        _logger.LogInformation(
+            "Encontradas {Quantidade} vistorias para a denúncia {DenunciaId}",
+            vistorias.Count,
+            denunciaId);
+
+        return Ok(vistorias);
     }
 }
