@@ -1,4 +1,3 @@
-
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using SistemaFiscalizacao.API.Configurations;
@@ -63,6 +62,9 @@ builder.Services.AddScoped<IProcessoInfracaoService, ProcessoInfracaoServiceImpl
 builder.Services.AddScoped<IMultaService, MultaServiceImplementation>();
 builder.Services.AddScoped<IRecursoService, RecursoServiceImplementation>();
 builder.Services.AddScoped<IPagamentoService, PagamentoServiceImplementation>();
+
+// Serviço do Dashboard
+builder.Services.AddScoped<IDashboardService, DashboardServiceImplementation>();
 
 // Injeção de Dependência do Repositório Genérico
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));

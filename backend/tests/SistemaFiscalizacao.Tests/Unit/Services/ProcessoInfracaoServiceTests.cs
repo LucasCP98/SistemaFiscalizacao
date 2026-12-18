@@ -1,5 +1,4 @@
-﻿
-using Moq;
+﻿using Moq;
 using SistemaFiscalizacao.Application.DTOs.ProcessoInfracao;
 using SistemaFiscalizacao.Application.Exceptions;
 using SistemaFiscalizacao.Application.Services.Implementation;
@@ -225,7 +224,7 @@ public class ProcessoInfracaoServiceTests
 
     // Cenário 10: Busca por denúncia com processo existente
     [Fact]
-    public void FindByDenunciaId_WithExistingProcess_ShouldReturnDTO()
+    public void FindByDenunciaId_WithExistingProcess_ShouldReturnList()
     {
         var denuncia = CriarDenuncia();
         var processo = CriarProcesso();
@@ -238,14 +237,14 @@ public class ProcessoInfracaoServiceTests
 
         var resultado = _service.FindByDenunciaId(denuncia.Id);
 
-        Assert.NotNull(resultado);
-        Assert.Equal(processo.Id, resultado.Id);
-        Assert.Equal(processo.DenunciaId, resultado.DenunciaId);
+        Assert.Single(resultado);
+        Assert.Equal(processo.Id, resultado[0].Id);
+        Assert.Equal(processo.DenunciaId, resultado[0].DenunciaId);
     }
 
     // Cenário 11: Busca por denúncia sem processo
     [Fact]
-    public void FindByDenunciaId_WithoutProcess_ShouldReturnNull()
+    public void FindByDenunciaId_WithoutProcess_ShouldReturnEmptyList()
     {
         var denuncia = CriarDenuncia();
 
@@ -257,7 +256,8 @@ public class ProcessoInfracaoServiceTests
 
         var resultado = _service.FindByDenunciaId(denuncia.Id);
 
-        Assert.Null(resultado);
+        Assert.NotNull(resultado);
+        Assert.Empty(resultado);
     }
 
     // Cenário 12: Busca por denúncia inexistente

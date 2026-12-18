@@ -1,6 +1,5 @@
 ﻿using SistemaFiscalizacao.Application.DTOs.ProcessoInfracao;
 using SistemaFiscalizacao.Application.Exceptions;
-using SistemaFiscalizacao.Application.Services;
 using SistemaFiscalizacao.Domain.Entities;
 using SistemaFiscalizacao.Domain.Enums;
 using SistemaFiscalizacao.Infrastructure.Repositories;
@@ -101,21 +100,18 @@ public class ProcessoInfracaoServiceImplementation : IProcessoInfracaoService
         return MapearDTO(processo);
     }
 
-    public ProcessoInfracaoDTO? FindByDenunciaId(long denunciaId)
+    public List<ProcessoInfracaoDTO> FindByDenunciaId(long denunciaId)
     {
         var denuncia = _denunciaRepository.FindById(denunciaId);
 
         if (denuncia is null)
             throw new KeyNotFoundException("Denúncia não encontrada.");
 
-        var processo = _processoRepository
+        return _processoRepository
             .FindAll()
-            .FirstOrDefault(p => p.DenunciaId == denunciaId);
-
-        if (processo is null)
-            return null;
-
-        return MapearDTO(processo);
+            .Where(p => p.DenunciaId == denunciaId)
+            .Select(MapearDTO)
+            .ToList();
     }
 
     private static ProcessoInfracaoDTO MapearDTO(ProcessoInfracao processo)

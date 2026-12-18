@@ -1,5 +1,4 @@
-﻿
-using SistemaFiscalizacao.Application.DTOs.ProcessoInfracao;
+﻿using SistemaFiscalizacao.Application.DTOs.ProcessoInfracao;
 
 namespace SistemaFiscalizacao.Application.Services;
 
@@ -11,5 +10,5 @@ public interface IProcessoInfracaoService
 
     ProcessoInfracaoDTO? FindById(long id);
 
-    ProcessoInfracaoDTO? FindByDenunciaId(long denunciaId);
+    List<ProcessoInfracaoDTO> FindByDenunciaId(long denunciaId);
 }

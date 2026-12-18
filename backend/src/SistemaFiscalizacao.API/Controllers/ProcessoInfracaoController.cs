@@ -77,31 +77,19 @@ public class ProcessoInfracaoController : ControllerBase
     }
 
     /// <summary>
-    /// Busca o processo de infração de uma denúncia.
+    /// Busca os processos de infração de uma denúncia.
     /// </summary>
     [HttpGet("denuncias/{denunciaId:long}/processos-infracao")]
-    [ProducesResponseType(typeof(ProcessoInfracaoDTO), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(List<ProcessoInfracaoDTO>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public IActionResult FindByDenunciaId(long denunciaId)
     {
         _logger.LogInformation(
-            "Buscando processo de infração da denúncia {DenunciaId}",
+            "Buscando processos de infração da denúncia {DenunciaId}",
             denunciaId);
 
-        var processo = _processoInfracaoService.FindByDenunciaId(denunciaId);
+        var processos = _processoInfracaoService.FindByDenunciaId(denunciaId);
 
-        if (processo is null)
-        {
-            _logger.LogWarning(
-                "Processo de infração não encontrado para a denúncia {DenunciaId}",
-                denunciaId);
-
-            return NotFound(new
-            {
-                mensagem = "Processo de infração não encontrado para esta denúncia."
-            });
-        }
-
-        return Ok(processo);
+        return Ok(processos);
     }
 }
